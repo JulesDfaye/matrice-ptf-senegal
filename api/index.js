@@ -81,12 +81,12 @@ function safeUser(row) {
     mustChangePassword: Boolean(row.must_change_password),
     profile: {
       firstName: row.first_name || '', lastName: row.last_name || '', ministry: row.ministry || '',
-      department: row.department || '', position: row.position || '', phone: row.phone || '', email: row.email || '', avatarUrl: row.avatar_url || ''
+      department: row.department || '', position: row.position || '', phone: row.phone || '', email: row.email || ''
     }
   };
 }
 async function getRequestIpHash(request) {
-  const ip = (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() || request.headers.get('CF-Connecting-IP') || 'unknown';
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   return sha256Hex(ip);
 }
 async function writeAudit(db, userId, action, ipHash, details = {}) {
@@ -99,7 +99,7 @@ async function requireAuth(c, next) {
   if (!token) return jsonError(c, 'Authentification requise.', 401);
   const tokenHash = await sha256Hex(token);
   const row = await c.env.DB.prepare(`
-    SELECT u.id, u.username, u.first_name, u.last_name, u.ministry, u.department, u.position, u.phone, u.email, u.avatar_url, u.must_change_password,
+    SELECT u.id, u.username, u.first_name, u.last_name, u.ministry, u.department, u.position, u.phone, u.email, u.must_change_password,
       COALESCE(r.role, CASE WHEN u.id='admin-root-001' THEN 'admin' ELSE 'utilisateur' END) AS role,
       COALESCE(r.permissions_json,'{}') AS permissions_json, COALESCE(r.active,1) AS role_active
     FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN user_roles r ON r.user_id=u.id
@@ -162,7 +162,7 @@ app.post('/api/auth/login', async (c) => {
     return jsonError(c, 'Trop de tentatives. Réessayez dans quelques minutes.', 429);
   }
 
-  const user = await c.env.DB.prepare('SELECT * FROM users WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?) ORDER BY CASE WHEN LOWER(username) = LOWER(?) THEN 0 ELSE 1 END LIMIT 1').bind(username, username, username).first();
+  const user = await c.env.DB.prepare('SELECT * FROM users WHERE username = ? COLLATE NOCASE').bind(username).first();
   const candidateHash = user ? await hashPassword(password, user.password_salt, user.password_iterations) : await hashPassword(password, '00000000000000000000000000000000');
   const valid = Boolean(user && constantTimeEqual(candidateHash, user.password_hash));
   if (!valid) {
@@ -208,13 +208,11 @@ app.put('/api/profile', requireAuth, requirePasswordUpdated, async (c) => {
     firstName: String(body.firstName || '').trim().slice(0, 100), lastName: String(body.lastName || '').trim().slice(0, 100),
     ministry: String(body.ministry || '').trim().slice(0, 180), department: String(body.department || '').trim().slice(0, 180),
     position: String(body.position || '').trim().slice(0, 180), phone: String(body.phone || '').trim().slice(0, 50),
-    email: String(body.email || '').trim().slice(0, 180),
-    avatarUrl: String(body.avatarUrl || '').trim()
+    email: String(body.email || '').trim().slice(0, 180)
   };
-  if (clean.avatarUrl && (!/^data:image\/(jpeg|png|webp);base64,/.test(clean.avatarUrl) || clean.avatarUrl.length > 750000)) return jsonError(c, 'Photo invalide ou trop volumineuse (maximum 500 Ko après compression).');
   try {
-    await c.env.DB.prepare(`UPDATE users SET username=?, first_name=?, last_name=?, ministry=?, department=?, position=?, phone=?, email=?, avatar_url=?, updated_at=datetime('now') WHERE id=?`)
-      .bind(username, clean.firstName, clean.lastName, clean.ministry, clean.department, clean.position, clean.phone, clean.email, clean.avatarUrl || null, c.get('user').id).run();
+    await c.env.DB.prepare(`UPDATE users SET username=?, first_name=?, last_name=?, ministry=?, department=?, position=?, phone=?, email=?, updated_at=datetime('now') WHERE id=?`)
+      .bind(username, clean.firstName, clean.lastName, clean.ministry, clean.department, clean.position, clean.phone, clean.email, c.get('user').id).run();
   } catch (error) {
     if (String(error).toLowerCase().includes('unique')) return jsonError(c, 'Ce nom d’utilisateur est déjà utilisé.', 409);
     throw error;
@@ -315,7 +313,7 @@ app.put('/api/state', requireAuth, requirePasswordUpdated, async (c) => {
   return c.json({ ok: true, records: records.length, updatedAt: new Date().toISOString() });
 });
 
-// Endpoints REST génériques pour les collections. Ils utilisent les mêmes enregistrements PostgreSQL que /api/state.
+// Endpoints REST génériques pour les collections. Ils utilisent les mêmes enregistrements D1 que /api/state.
 app.get('/api/collections/:collection', requireAuth, requirePasswordUpdated, async (c) => {
   const collection = resolveCollection(c.req.param('collection'));
   if (!COLLECTIONS.has(collection)) return jsonError(c, 'Collection inconnue.', 404);
@@ -383,20 +381,17 @@ function sanitizePermissions(input = {}) {
 // Gestion des comptes : uniquement administrateur. Le compte admin initial est protégé.
 app.get('/api/admin/users', requireAuth, requirePasswordUpdated, async c => {
   if ((await getRole(c)).role !== 'admin') return jsonError(c, 'Réservé à l’administrateur.', 403);
-  const { results=[] } = await c.env.DB.prepare(`SELECT u.id,u.username,u.first_name,u.last_name,u.position,u.email,COALESCE(r.role,CASE WHEN u.id='admin-root-001' THEN 'admin' ELSE 'utilisateur' END) role,COALESCE(r.permissions_json,'{}') permissions_json,COALESCE(r.active,1) active FROM users u LEFT JOIN user_roles r ON r.user_id=u.id ORDER BY u.username`).all();
+  const { results=[] } = await c.env.DB.prepare(`SELECT u.id,u.username,u.first_name,u.last_name,u.email,COALESCE(r.role,CASE WHEN u.id='admin-root-001' THEN 'admin' ELSE 'utilisateur' END) role,COALESCE(r.permissions_json,'{}') permissions_json,COALESCE(r.active,1) active FROM users u LEFT JOIN user_roles r ON r.user_id=u.id ORDER BY u.username`).all();
   return c.json({ok:true,users:results.map(x=>({...x,permissions:(()=>{try{return JSON.parse(x.permissions_json)}catch{return {}}})(),permissions_json:undefined}))});
 });
 app.post('/api/admin/users', requireAuth, requirePasswordUpdated, async c => {
   if ((await getRole(c)).role !== 'admin') return jsonError(c, 'Réservé à l’administrateur.', 403);
   let b; try { b=await c.req.json(); } catch { return jsonError(c,'Corps JSON invalide.'); }
-  const email=String(b.email||'').trim().toLowerCase(), password=String(b.password||'');
-  const emailValid=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length<=180;
-  if (!emailValid || password.length<10 || password.length>200) return jsonError(c,'Adresse email invalide ou mot de passe inférieur à 10 caractères.');
-  // L'adresse email devient le nom d'utilisateur unique du compte.
-  const username=email;
+  const username=String(b.username||'').trim(), password=String(b.password||'');
+  if (!/^[a-zA-Z0-9._-]{3,80}$/.test(username) || password.length<10) return jsonError(c,'Identifiant invalide ou mot de passe inférieur à 10 caractères.');
   const salt=randomHex(16), hash=await hashPassword(password,salt,PASSWORD_ITERATIONS), id=crypto.randomUUID();
-  try { await c.env.DB.prepare(`INSERT INTO users(id,username,password_hash,password_salt,password_iterations,first_name,last_name,position,email,must_change_password) VALUES(?,?,?,?,?,?,?,?,?,1)`).bind(id,username,hash,salt,PASSWORD_ITERATIONS,String(b.firstName||'').slice(0,100),String(b.lastName||'').slice(0,100),String(b.position||'').slice(0,160),email).run(); }
-  catch (error) { console.error('Création utilisateur impossible:', error); return jsonError(c,'Cette adresse email est déjà utilisée ou le compte ne peut pas être créé.',409); }
+  try { await c.env.DB.prepare(`INSERT INTO users(id,username,password_hash,password_salt,password_iterations,first_name,last_name,email,must_change_password) VALUES(?,?,?,?,?,?,?,?,1)`).bind(id,username,hash,salt,PASSWORD_ITERATIONS,String(b.firstName||'').slice(0,100),String(b.lastName||'').slice(0,100),String(b.email||'').slice(0,180)).run(); }
+  catch { return jsonError(c,'Cet identifiant existe déjà.',409); }
   await c.env.DB.prepare(`INSERT INTO user_roles(user_id,role,permissions_json,active) VALUES(?,?,?,1)`).bind(id,'utilisateur',JSON.stringify(sanitizePermissions(b.permissions||{}))).run();
   await writeAudit(c.env.DB,c.get('user').id,'user_created',await getRequestIpHash(c.req.raw),{username});
   return c.json({ok:true,id,username},201);
@@ -407,42 +402,11 @@ app.put('/api/admin/users/:id', requireAuth, requirePasswordUpdated, async c => 
   let b; try{b=await c.req.json()}catch{return jsonError(c,'Corps JSON invalide.');}
   const role=b.role==='admin'?'admin':'utilisateur', active=b.active===false?0:1, permissions=role==='admin'?{}:sanitizePermissions(b.permissions||{});
   const exists=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first(); if(!exists)return jsonError(c,'Utilisateur introuvable.',404);
-  if (typeof b.position === 'string') await c.env.DB.prepare('UPDATE users SET position=? WHERE id=?').bind(b.position.trim().slice(0,160),id).run();
   await c.env.DB.prepare(`INSERT INTO user_roles(user_id,role,permissions_json,active,updated_at) VALUES(?,?,?,?,datetime('now')) ON CONFLICT(user_id) DO UPDATE SET role=excluded.role,permissions_json=excluded.permissions_json,active=excluded.active,updated_at=datetime('now')`).bind(id,role,JSON.stringify(permissions),active).run();
   if(!active) await c.env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(id).run();
   await writeAudit(c.env.DB,c.get('user').id,'user_permissions_updated',await getRequestIpHash(c.req.raw),{target:id,role,active});
   return c.json({ok:true});
 });
-// Formulaire de contact public : les messages sont conservés dans Neon et consultables par l'administrateur.
-app.post('/api/public/contact', async c => {
-  let b; try { b = await c.req.json(); } catch { return jsonError(c, 'Formulaire invalide.'); }
-  if (String(b.website || '').trim()) return c.json({ ok: true, message: 'Votre message a été envoyé.' }, 201); // honeypot anti-robot
-  const firstName = String(b.firstName || '').trim();
-  const lastName = String(b.lastName || '').trim();
-  const email = String(b.email || '').trim().toLowerCase();
-  const contact = String(b.contact || '').trim();
-  const message = String(b.message || '').trim();
-  if (!firstName || !lastName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !contact || !message) return jsonError(c, 'Veuillez renseigner tous les champs obligatoires avec une adresse email valide.');
-  if (firstName.length > 100 || lastName.length > 100 || email.length > 180 || contact.length > 60 || message.length > 5000) return jsonError(c, 'Un champ dépasse la longueur autorisée.');
-  const id = crypto.randomUUID();
-  await c.env.DB.prepare(`INSERT INTO contact_messages (id, first_name, last_name, email, contact, message, status) VALUES (?, ?, ?, ?, ?, ?, 'nouveau')`)
-    .bind(id, firstName, lastName, email, contact, message).run();
-  return c.json({ ok: true, message: 'Votre message a bien été transmis à l’administration.' }, 201);
-});
-app.get('/api/admin/contact-messages', requireAuth, requirePasswordUpdated, async c => {
-  if ((await getRole(c)).role !== 'admin') return jsonError(c, 'Réservé à l’administrateur.', 403);
-  const { results = [] } = await c.env.DB.prepare(`SELECT id, first_name, last_name, email, contact, message, status, created_at FROM contact_messages ORDER BY created_at DESC LIMIT 300`).all();
-  return c.json({ ok: true, messages: results });
-});
-app.patch('/api/admin/contact-messages/:id', requireAuth, requirePasswordUpdated, async c => {
-  if ((await getRole(c)).role !== 'admin') return jsonError(c, 'Réservé à l’administrateur.', 403);
-  let b; try { b = await c.req.json(); } catch { return jsonError(c, 'Corps JSON invalide.'); }
-  const status = ['nouveau', 'lu', 'traite'].includes(b.status) ? b.status : null;
-  if (!status) return jsonError(c, 'Statut de message invalide.');
-  await c.env.DB.prepare(`UPDATE contact_messages SET status=?, updated_at=NOW()::timestamp::text WHERE id=?`).bind(status, c.req.param('id')).run();
-  return c.json({ ok: true });
-});
-
 app.get('/api/public/showcase', async c => {
   const {results=[]}=await c.env.DB.prepare(`SELECT id,content_type,title,summary,payload_json,published_at FROM public_publications WHERE is_published=1 ORDER BY published_at DESC`).all();
   const items=results.map(r=>{let payload={};try{payload=JSON.parse(r.payload_json||'{}')}catch{}return {...r,payload,payload_json:undefined}});
@@ -470,79 +434,10 @@ app.patch('/api/admin/publications/:id', requireAuth, requirePasswordUpdated, as
   await c.env.DB.prepare(`UPDATE public_publications SET is_published=?,updated_at=datetime('now') WHERE id=?`).bind(published,c.req.param('id')).run();return c.json({ok:true});
 });
 
-
-// --- Collaboration professionnelle V2 ---
-async function collaborationAdmin(c) {
-  const access = await getRole(c);
-  return access.role === 'admin';
-}
-function validText(value, max=3000) { return String(value ?? '').trim().slice(0, max); }
-async function notifyUser(db, userId, type, title, body, link='') {
-  if (!userId) return;
-  await db.prepare('INSERT INTO notifications (user_id, type, title, body, link) VALUES (?, ?, ?, ?, ?)')
-    .bind(userId, type, title, body, link).run();
-}
-
-app.get('/api/collaboration/overview', requireAuth, requirePasswordUpdated, async c => {
-  const db=c.env.DB, user=c.get('user'), admin=await collaborationAdmin(c);
-  const tasks=admin
-    ? await db.prepare("SELECT status, COUNT(*)::int AS count FROM tasks GROUP BY status").all()
-    : await db.prepare("SELECT status, COUNT(*)::int AS count FROM tasks WHERE assigned_to=? OR created_by=? GROUP BY status").bind(user.id,user.id).all();
-  const messages=await db.prepare('SELECT COUNT(*)::int AS count FROM internal_messages WHERE recipient_id=? AND read_at IS NULL').bind(user.id).first();
-  const notifications=await db.prepare('SELECT COUNT(*)::int AS count FROM notifications WHERE user_id=? AND read_at IS NULL').bind(user.id).first();
-  const pending=admin?await db.prepare("SELECT COUNT(*)::int AS count FROM tasks WHERE status='a_valider'").first():{count:0};
-  return c.json({ok:true,tasks:tasks.results||[],unreadMessages:messages?.count||0,unreadNotifications:notifications?.count||0,pendingValidation:pending?.count||0});
-});
-
-app.get('/api/collaboration/tasks', requireAuth, requirePasswordUpdated, async c=>{
- const db=c.env.DB,user=c.get('user'),admin=await collaborationAdmin(c);
- const result=admin?await db.prepare('SELECT t.*, u.first_name AS assignee_first_name, u.last_name AS assignee_last_name FROM tasks t LEFT JOIN users u ON u.id=t.assigned_to ORDER BY t.created_at DESC LIMIT 300').all():await db.prepare('SELECT t.*, u.first_name AS assignee_first_name, u.last_name AS assignee_last_name FROM tasks t LEFT JOIN users u ON u.id=t.assigned_to WHERE t.assigned_to=? OR t.created_by=? ORDER BY t.created_at DESC LIMIT 300').bind(user.id,user.id).all();
- return c.json({ok:true,tasks:result.results||[]});
-});
-app.post('/api/collaboration/tasks', requireAuth, requirePasswordUpdated, async c=>{
- const db=c.env.DB,user=c.get('user'),admin=await collaborationAdmin(c); let b;try{b=await c.req.json()}catch{return jsonError(c,'Données invalides.');}
- const title=validText(b.title,180), assignee=validText(b.assigned_to,100); if(!title)return jsonError(c,'Le titre de la tâche est obligatoire.');
- if(!admin && assignee && assignee!==user.id)return jsonError(c,'Seul un administrateur peut attribuer une tâche à un autre utilisateur.',403);
- const assigned=admin?(assignee||user.id):user.id;
- const row=await db.prepare('INSERT INTO tasks (title, description, assigned_to, created_by, activity_ref, priority, status, start_date, due_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *')
- .bind(title,validText(b.description),assigned,user.id,validText(b.activity_ref,180),['basse','normale','haute','urgente'].includes(b.priority)?b.priority:'normale','a_faire',b.start_date||null,b.due_date||null).first();
- await notifyUser(db,assigned,'task_assigned','Nouvelle tâche',`Une tâche vous a été attribuée : ${title}`,'tasks');
- return c.json({ok:true,task:row},201);
-});
-app.patch('/api/collaboration/tasks/:id', requireAuth, requirePasswordUpdated, async c=>{
- const db=c.env.DB,user=c.get('user'),admin=await collaborationAdmin(c),id=c.req.param('id');let b;try{b=await c.req.json()}catch{return jsonError(c,'Données invalides.');}
- const task=await db.prepare('SELECT * FROM tasks WHERE id=?').bind(id).first();if(!task)return jsonError(c,'Tâche introuvable.',404);
- if(!admin && task.assigned_to!==user.id && task.created_by!==user.id)return jsonError(c,'Accès interdit.',403);
- let status=task.status;
- if(b.action==='submit'){if(task.assigned_to!==user.id&&!admin)return jsonError(c,'Seul le responsable peut soumettre le travail.',403);status='a_valider';}
- else if(b.action==='validate'){if(!admin)return jsonError(c,'Validation réservée à l’administrateur.',403);status='termine';}
- else if(b.action==='reject'){if(!admin)return jsonError(c,'Action réservée à l’administrateur.',403);status='en_cours';}
- else if(b.status && ['a_faire','en_cours','en_attente'].includes(b.status)){if(admin||task.assigned_to===user.id)status=b.status;else return jsonError(c,'Accès interdit.',403);}
- const comment=validText(b.comment,2000);
- const updated=await db.prepare("UPDATE tasks SET status=?, updated_at=NOW(), submitted_at=CASE WHEN ?='a_valider' THEN NOW() ELSE submitted_at END, validated_at=CASE WHEN ?='termine' THEN NOW() ELSE validated_at END WHERE id=? RETURNING *").bind(status,status,status,id).first();
- if(comment)await db.prepare('INSERT INTO task_comments (task_id,user_id,comment) VALUES (?,?,?)').bind(id,user.id,comment).run();
- const target=admin?task.assigned_to:task.created_by;
- if(target && target!==user.id)await notifyUser(db,target,'task_update','Mise à jour d’une tâche',`La tâche « ${task.title} » est maintenant : ${status}.`,'tasks');
- return c.json({ok:true,task:updated});
-});
-app.get('/api/collaboration/tasks/:id/comments',requireAuth,requirePasswordUpdated,async c=>{
- const db=c.env.DB,user=c.get('user'),admin=await collaborationAdmin(c),id=c.req.param('id');const task=await db.prepare('SELECT * FROM tasks WHERE id=?').bind(id).first();if(!task)return jsonError(c,'Tâche introuvable.',404);if(!admin&&task.assigned_to!==user.id&&task.created_by!==user.id)return jsonError(c,'Accès interdit.',403);
- const r=await db.prepare('SELECT tc.*,u.first_name,u.last_name FROM task_comments tc LEFT JOIN users u ON u.id=tc.user_id WHERE tc.task_id=? ORDER BY tc.created_at').bind(id).all();return c.json({ok:true,comments:r.results||[]});
-});
-
-app.get('/api/collaboration/messages',requireAuth,requirePasswordUpdated,async c=>{const db=c.env.DB,u=c.get('user');const r=await db.prepare('SELECT m.*,s.first_name AS sender_first_name,s.last_name AS sender_last_name,r.first_name AS recipient_first_name,r.last_name AS recipient_last_name FROM internal_messages m LEFT JOIN users s ON s.id=m.sender_id LEFT JOIN users r ON r.id=m.recipient_id WHERE m.sender_id=? OR m.recipient_id=? ORDER BY m.created_at DESC LIMIT 300').bind(u.id,u.id).all();return c.json({ok:true,messages:r.results||[]});});
-app.post('/api/collaboration/messages',requireAuth,requirePasswordUpdated,async c=>{const db=c.env.DB,u=c.get('user');let b;try{b=await c.req.json()}catch{return jsonError(c,'Données invalides.');}const recipient=validText(b.recipient_id,100),subject=validText(b.subject,180),body=validText(b.body,5000);if(!recipient||!subject||!body)return jsonError(c,'Destinataire, objet et message sont obligatoires.');const exists=await db.prepare('SELECT id FROM users WHERE id=?').bind(recipient).first();if(!exists)return jsonError(c,'Destinataire introuvable.');const row=await db.prepare('INSERT INTO internal_messages (sender_id,recipient_id,subject,body) VALUES (?,?,?,?) RETURNING *').bind(u.id,recipient,subject,body).first();await notifyUser(db,recipient,'message','Nouveau message interne',`Vous avez reçu : ${subject}`,'messages');return c.json({ok:true,message:row},201);});
-app.patch('/api/collaboration/messages/:id/read',requireAuth,requirePasswordUpdated,async c=>{const db=c.env.DB,u=c.get('user');const r=await db.prepare('UPDATE internal_messages SET read_at=NOW() WHERE id=? AND recipient_id=? RETURNING id').bind(c.req.param('id'),u.id).first();if(!r)return jsonError(c,'Message introuvable.',404);return c.json({ok:true});});
-
-app.get('/api/collaboration/events',requireAuth,requirePasswordUpdated,async c=>{const db=c.env.DB,u=c.get('user'),admin=await collaborationAdmin(c);const r=admin?await db.prepare('SELECT * FROM calendar_events ORDER BY start_at LIMIT 300').all():await db.prepare("SELECT * FROM calendar_events WHERE visibility='all' OR owner_id=? ORDER BY start_at LIMIT 300").bind(u.id).all();return c.json({ok:true,events:r.results||[]});});
-app.post('/api/collaboration/events',requireAuth,requirePasswordUpdated,async c=>{const db=c.env.DB,u=c.get('user');if(!(await collaborationAdmin(c)))return jsonError(c,'Création réservée à l’administrateur.',403);let b;try{b=await c.req.json()}catch{return jsonError(c,'Données invalides.');}const title=validText(b.title,180);if(!title||!b.start_at||!b.end_at)return jsonError(c,'Titre, début et fin sont obligatoires.');const r=await db.prepare('INSERT INTO calendar_events (title,description,start_at,end_at,location,created_by,owner_id,visibility) VALUES (?,?,?,?,?,?,?,?) RETURNING *').bind(title,validText(b.description),b.start_at,b.end_at,validText(b.location,250),u.id,b.owner_id||null,b.visibility==='private'?'private':'all').first();return c.json({ok:true,event:r},201);});
-app.get('/api/collaboration/notifications',requireAuth,requirePasswordUpdated,async c=>{const db=c.env.DB,u=c.get('user');const r=await db.prepare('SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100').bind(u.id).all();return c.json({ok:true,notifications:r.results||[]});});
-app.patch('/api/collaboration/notifications/:id/read',requireAuth,requirePasswordUpdated,async c=>{const db=c.env.DB,u=c.get('user');await db.prepare('UPDATE notifications SET read_at=NOW() WHERE id=? AND user_id=?').bind(c.req.param('id'),u.id).run();return c.json({ok:true});});
-
 app.all('/api/*', (c) => c.json({ ok: false, error: 'Route API introuvable.' }, 404));
-app.notFound((c) => c.json({ ok: false, error: 'Ressource introuvable.' }, 404));
+app.notFound((c) => c.env.ASSETS.fetch(c.req.raw));
 app.onError((error, c) => {
-  console.error('Erreur API', error);
+  console.error('Erreur Worker API', error);
   return c.json({ ok: false, error: 'Une erreur interne est survenue.' }, 500);
 });
 

@@ -29,7 +29,7 @@ async function apiRequest(path, options={}) {
  if(!response.ok){const err=new Error(payload.error||`Erreur API (${response.status})`);err.status=response.status;throw err;}
  return payload;
 }
-function hasLocalData(){return Boolean((data.partners||[]).length||(data.multi||[]).length||(data.bi||[]).length||(data.hors||[]).length||(data.activites||[]).length||(data.partenairesFiches||[]).length||Object.keys(data.indicateurs||{}).length||Object.keys(data.settings||{}).length);}
+function hasLocalData(){return Boolean((data.partners||[]).length||(data.activites||[]).length||(data.partenairesFiches||[]).length||Object.keys(data.indicateurs||{}).length);}
 function applyRemoteState(remote){
  if(!remote||typeof remote!=='object')return;
  data={...data,...remote};
@@ -51,7 +51,7 @@ function applyRemoteState(remote){
 async function syncStateToCloud(){
  if(!apiAuthenticated||cloudSyncRunning)return;
  cloudSyncRunning=true;const snapshot=JSON.stringify(data);
- try{await apiRequest('/api/state',{method:'PUT',body:snapshot});lastCloudSyncData=snapshot;setCloudStatus('Synchronisé avec Neon','ok');}
+ try{await apiRequest('/api/state',{method:'PUT',body:snapshot});lastCloudSyncData=snapshot;setCloudStatus('Synchronisé avec Cloudflare','ok');}
  catch(error){setCloudStatus(error.status===401?'Session expirée':'Synchronisation impossible', 'error');if(error.status===401){apiAuthenticated=false;showAuthScreen('Votre session a expiré. Reconnectez-vous.');}}
  finally{cloudSyncRunning=false;}
 }
@@ -60,7 +60,7 @@ async function loadStateFromCloud(){
  const result=await apiRequest('/api/state');
  if(result.state){applyRemoteState(result.state);lastCloudSyncData=JSON.stringify(data);}
  else if(hasLocalData()){await apiRequest('/api/state',{method:'PUT',body:JSON.stringify(data)});lastCloudSyncData=JSON.stringify(data);}
- setCloudStatus('Connecté à Neon PostgreSQL','ok');
+ setCloudStatus('Connecté à Cloudflare D1','ok');
 }
 function backToWelcome(){const chooser=document.getElementById('profileChooser'),app=document.getElementById('appRoot');if(chooser)chooser.hidden=true;if(app)app.hidden=false;showView('accueil');}
 function backToProfiles(){selectedPlatformProfile=null;const auth=document.getElementById('authScreen'),chooser=document.getElementById('profileChooser');if(auth)auth.hidden=true;if(chooser)chooser.hidden=false;const form=document.getElementById('loginForm');if(form)form.reset();}
@@ -85,7 +85,7 @@ function showApplication(){const auth=document.getElementById('authScreen'),app=
 function applyRoleUI(user){
  currentAccess={role:user?.role||'utilisateur',permissions:user?.permissions||{}};
  const admin=currentAccess.role==='admin', p=currentAccess.permissions;
- const rules={tasks:admin||true,messages:admin||true,agenda:admin||true,notifications:admin||true,dashboard:admin||p.dashboard_read,matrice:admin||p.matrix_read,partenaires:admin||p.partners_read,activites:admin||p.activities_read,indicateurs:admin||p.indicators_read,recherche:admin||p.exports,sauvegarde:admin,parametres:admin,utilisateurs:admin};
+ const rules={dashboard:admin||p.dashboard_read,matrice:admin||p.matrix_read,partenaires:admin||p.partners_read,activites:admin||p.activities_read,indicateurs:admin||p.indicators_read,recherche:admin||p.exports,sauvegarde:admin,parametres:admin,utilisateurs:admin};
  document.querySelectorAll('.nav button').forEach(btn=>{const m=btn.getAttribute('onclick')?.match(/showView\('([^']+)'/);if(m&&m[1] in rules)btn.hidden=!rules[m[1]];});
  const adminNav=document.getElementById('adminUsersNav');if(adminNav)adminNav.hidden=!admin;
  document.querySelectorAll('.nav').forEach(n=>n.dataset.role=currentAccess.role);
@@ -95,16 +95,10 @@ function applyRoleUI(user){
   document.querySelectorAll('#matrice button,#partenaires button,#activites button,#indicateurs button').forEach(b=>{const section=b.closest('.view')?.id;if(!write[section]&&(b.classList.contains('primary')||b.classList.contains('danger')))b.hidden=true;if(!p.exports&&b.textContent.toLowerCase().includes('excel'))b.hidden=true;});
  }
 }
-function escContact(value){return String(value??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));}
-async function loadContactMessages(){const box=document.getElementById('contactMessagesList');if(!box)return;try{const r=await apiRequest('/api/admin/contact-messages');const messages=r.messages||[];const unread=messages.filter(m=>m.status==='nouveau').length;box.innerHTML=`<p><strong>${unread}</strong> nouveau(x) message(s) • ${messages.length} au total</p>`+(messages.length?'<div class="tablewrap"><table><thead><tr><th>Date</th><th>Visiteur</th><th>Coordonnées</th><th>Message</th><th>État</th><th>Action</th></tr></thead><tbody>'+messages.map(m=>`<tr><td>${escContact(new Date(m.created_at).toLocaleString('fr-FR'))}</td><td><b>${escContact(m.first_name)} ${escContact(m.last_name)}</b></td><td><a href="mailto:${escContact(m.email)}">${escContact(m.email)}</a><br>${escContact(m.contact)}</td><td style="white-space:pre-wrap;min-width:220px">${escContact(m.message)}</td><td>${escContact(m.status)}</td><td><select aria-label="État du message" onchange="updateContactMessage('${escContact(m.id)}',this.value)"><option value="nouveau" ${m.status==='nouveau'?'selected':''}>Nouveau</option><option value="lu" ${m.status==='lu'?'selected':''}>Lu</option><option value="traite" ${m.status==='traite'?'selected':''}>Traité</option></select></td></tr>`).join('')+'</tbody></table></div>':'<p>Aucun message reçu pour le moment.</p>');}catch(e){box.textContent=e.message||'Impossible de charger les messages.';}}
-async function updateContactMessage(id,status){try{await apiRequest('/api/admin/contact-messages/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify({status})});await loadContactMessages();}catch(e){alert(e.message||'Mise à jour impossible.');}}
-
-async function loadPlatformUsers(){const box=document.getElementById('platformUsersList');if(!box)return;try{const r=await apiRequest('/api/admin/users');const users=r.users||[];box.innerHTML=users.length?'<div class="tablewrap"><table><thead><tr><th>Utilisateur</th><th>Nom complet</th><th>Fonction</th><th>Profil</th><th>État</th><th>Autorisations</th><th>Actions</th></tr></thead><tbody>'+users.map(u=>`<tr><td><b>${esc(u.username)}</b></td><td>${esc((u.first_name||'')+' '+(u.last_name||''))}</td><td>${esc(u.position||'Non renseignée')}</td><td>${esc(u.role)}</td><td>${u.active?'Actif':'Désactivé'}</td><td>${u.role==='admin'?'Tous les droits':Object.entries(u.permissions||{}).filter(x=>x[1]).map(x=>esc(x[0])).join(', ')||'Aucun'}</td><td>${u.id==='admin-root-001'?'Compte principal':`<button class="btn light" onclick="editPlatformUser('${escAttr(u.id)}')">Configurer</button> <button class="btn light" onclick="togglePlatformUser('${escAttr(u.id)}',${u.active? 'false':'true'})">${u.active?'Désactiver':'Activer'}</button> <button class="btn teal" onclick="promotePlatformUser('${escAttr(u.id)}','${u.role==='admin'?'utilisateur':'admin'}')">${u.role==='admin'?'Rétrograder':'Promouvoir admin'}</button>`}</td></tr>`).join('')+'</tbody></table></div>':'Aucun compte utilisateur.';}catch(e){box.textContent=e.message||'Impossible de charger les comptes.';}}
-async function createPlatformUser(event){event.preventDefault();const f=event.currentTarget;const permissions={};Object.keys({dashboard_read:1,matrix_read:1,matrix_write:1,partners_read:1,partners_write:1,activities_read:1,activities_write:1,indicators_read:1,indicators_write:1,exports:1}).forEach(k=>permissions[k]=Boolean(f.elements[k]?.checked));try{await apiRequest('/api/admin/users',{method:'POST',body:JSON.stringify({email:f.email.value.trim().toLowerCase(),password:f.password.value,firstName:f.firstName.value,lastName:f.lastName.value,position:f.position.value,permissions})});f.reset();await loadPlatformUsers();alert('Compte utilisateur créé. Son adresse email est son nom d’utilisateur. Le changement du mot de passe sera demandé à sa première connexion.');}catch(e){alert(e.message||'Création impossible.');}}
-
-async function editPlatformUser(id){try{const r=await apiRequest('/api/admin/users');const u=(r.users||[]).find(x=>x.id===id);if(!u)return;const position=prompt('Fonction / poste occupé de '+u.username+':',u.position||'');if(position===null)return;const role=prompt('Profil : saisir utilisateur ou admin',u.role||'utilisateur');if(role===null)return;if(!['utilisateur','admin'].includes(role.trim())){alert('Profil invalide.');return;}const permissionKeys=['dashboard_read','matrix_read','matrix_write','partners_read','partners_write','activities_read','activities_write','indicators_read','indicators_write','exports'];let permissions={};for(const k of permissionKeys){permissions[k]=confirm('Autoriser : '+k.replaceAll('_',' ')+ ' ?\nUtilisateur : '+u.username+'\nChoisir OK pour oui, Annuler pour non.');}await apiRequest('/api/admin/users/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({role:role.trim(),active:Boolean(u.active),position,permissions})});await loadPlatformUsers();alert('Fonction et autorisations mises à jour.');}catch(e){alert(e.message||'Configuration impossible.');}}
-async function togglePlatformUser(id,active){try{const users=await apiRequest('/api/admin/users');const u=users.users.find(x=>x.id===id);await apiRequest('/api/admin/users/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({role:u?.role||'utilisateur',permissions:u?.permissions||{},position:u?.position||'',active})});await loadPlatformUsers();}catch(e){alert(e.message||'Mise à jour impossible.');}}
-async function promotePlatformUser(id,role){try{const users=await apiRequest('/api/admin/users');const u=users.users.find(x=>x.id===id);await apiRequest('/api/admin/users/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({role,permissions:u?.permissions||{},position:u?.position||'',active:Boolean(u?.active)})});await loadPlatformUsers();}catch(e){alert(e.message||'Mise à jour impossible.');}}
+async function loadPlatformUsers(){const box=document.getElementById('platformUsersList');if(!box)return;try{const r=await apiRequest('/api/admin/users');const users=r.users||[];box.innerHTML=users.length?'<div class="tablewrap"><table><thead><tr><th>Utilisateur</th><th>Rôle</th><th>État</th><th>Permissions</th><th>Actions</th></tr></thead><tbody>'+users.map(u=>`<tr><td><b>${esc(u.username)}</b><br>${esc((u.first_name||'')+' '+(u.last_name||''))}</td><td>${esc(u.role)}</td><td>${u.active?'Actif':'Désactivé'}</td><td>${u.role==='admin'?'Tous les droits':Object.entries(u.permissions||{}).filter(x=>x[1]).map(x=>esc(x[0])).join(', ')||'Aucun'}</td><td>${u.id==='admin-root-001'?'Compte principal':`<button class="btn light" onclick="togglePlatformUser('${escAttr(u.id)}',${u.active? 'false':'true'})">${u.active?'Désactiver':'Activer'}</button> <button class="btn teal" onclick="promotePlatformUser('${escAttr(u.id)}','${u.role==='admin'?'utilisateur':'admin'}')">${u.role==='admin'?'Rétrograder':'Promouvoir admin'}</button>`}</td></tr>`).join('')+'</tbody></table></div>':'Aucun compte utilisateur.';}catch(e){box.textContent=e.message||'Impossible de charger les comptes.';}}
+async function createPlatformUser(event){event.preventDefault();const f=event.currentTarget;const permissions={};Object.keys({dashboard_read:1,matrix_read:1,matrix_write:1,partners_read:1,partners_write:1,activities_read:1,activities_write:1,indicators_read:1,indicators_write:1,exports:1}).forEach(k=>permissions[k]=Boolean(f.elements[k]?.checked));try{await apiRequest('/api/admin/users',{method:'POST',body:JSON.stringify({username:f.username.value,password:f.password.value,firstName:f.firstName.value,lastName:f.lastName.value,email:f.email.value,permissions})});f.reset();await loadPlatformUsers();alert('Compte utilisateur créé. Le changement du mot de passe sera demandé à sa première connexion.');}catch(e){alert(e.message||'Création impossible.');}}
+async function togglePlatformUser(id,active){try{const users=await apiRequest('/api/admin/users');const u=users.users.find(x=>x.id===id);await apiRequest('/api/admin/users/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({role:u?.role||'utilisateur',permissions:u?.permissions||{},active})});await loadPlatformUsers();}catch(e){alert(e.message||'Mise à jour impossible.');}}
+async function promotePlatformUser(id,role){try{const users=await apiRequest('/api/admin/users');const u=users.users.find(x=>x.id===id);await apiRequest('/api/admin/users/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({role,permissions:u?.permissions||{},active:Boolean(u?.active)})});await loadPlatformUsers();}catch(e){alert(e.message||'Mise à jour impossible.');}}
 
 async function bootstrapCloudAccount(){
  try{
@@ -115,17 +109,17 @@ async function bootstrapCloudAccount(){
   const session=await response.json();apiAuthenticated=true;applyRoleUI(session.user);
   if(session.user?.mustChangePassword){showForcedPasswordScreen();return;}
   await loadStateFromCloud();applyRoleUI(session.user);
-  if(session.user?.profile){Object.assign(data.settings,{prenom:session.user.profile.firstName||'',nom:session.user.profile.lastName||'',ministere:session.user.profile.ministry||'',service:session.user.profile.department||'',poste:session.user.profile.position||'',phone:session.user.profile.phone||'',email:session.user.profile.email||'',avatarUrl:session.user.profile.avatarUrl||'',username:session.user.username||'admin'});localStorage.setItem(KEY,JSON.stringify(data));applyPlatformSettings();}
+  if(session.user?.profile){Object.assign(data.settings,{prenom:session.user.profile.firstName||'',nom:session.user.profile.lastName||'',ministere:session.user.profile.ministry||'',service:session.user.profile.department||'',poste:session.user.profile.position||'',phone:session.user.profile.phone||'',email:session.user.profile.email||'',username:session.user.username||'admin'});localStorage.setItem(KEY,JSON.stringify(data));applyPlatformSettings();}
   showApplication();
  }catch(error){
   // Le fichier reste consultable en mode local (file:// ou serveur statique sans /api).
   if(location.protocol==='file:'){showApplication();setCloudStatus('Mode local — données dans ce navigateur');}
-  else showAuthScreen('Impossible de joindre le serveur. Vérifiez le déploiement Vercel puis réessayez.');
+  else showAuthScreen('Impossible de joindre le serveur. Vérifiez le déploiement Cloudflare puis réessayez.');
  }
 }
 async function handleLogin(event){
  event.preventDefault();const form=event.currentTarget,btn=form.querySelector('button[type="submit"]');btn.disabled=true;btn.textContent='Connexion…';
- try{await apiRequest('/api/auth/login',{method:'POST',body:JSON.stringify({username:form.username.value.trim(),password:form.password.value})});apiAuthenticated=true;const me=await apiRequest('/api/auth/me');if(selectedPlatformProfile && me.user?.role!==selectedPlatformProfile){await apiRequest('/api/auth/logout',{method:'POST'}).catch(()=>{});apiAuthenticated=false;throw new Error(selectedPlatformProfile==='admin'?'Ce compte ne possède pas le profil Administrateur. Choisissez le profil Utilisateur si nécessaire.':'Ce compte ne possède pas le profil Utilisateur. Choisissez le profil Administrateur si nécessaire.');}applyRoleUI(me.user);if(me.user?.mustChangePassword){document.getElementById('forceCurrentPassword').value=form.password.value;form.reset();showForcedPasswordScreen();return;}await loadStateFromCloud();applyRoleUI(me.user);if(me.user?.profile)Object.assign(data.settings,{prenom:me.user.profile.firstName||'',nom:me.user.profile.lastName||'',ministere:me.user.profile.ministry||'',service:me.user.profile.department||'',poste:me.user.profile.position||'',phone:me.user.profile.phone||'',email:me.user.profile.email||'',avatarUrl:me.user.profile.avatarUrl||'',username:me.user.username||'admin'});localStorage.setItem(KEY,JSON.stringify(data));applyPlatformSettings();showApplication();showView('dashboard');selectedPlatformProfile=null;form.reset();document.getElementById('loginUsername').value=data.settings.username||'admin';}
+ try{await apiRequest('/api/auth/login',{method:'POST',body:JSON.stringify({username:form.username.value.trim(),password:form.password.value})});apiAuthenticated=true;const me=await apiRequest('/api/auth/me');if(selectedPlatformProfile && me.user?.role!==selectedPlatformProfile){await apiRequest('/api/auth/logout',{method:'POST'}).catch(()=>{});apiAuthenticated=false;throw new Error(selectedPlatformProfile==='admin'?'Ce compte ne possède pas le profil Administrateur. Choisissez le profil Utilisateur si nécessaire.':'Ce compte ne possède pas le profil Utilisateur. Choisissez le profil Administrateur si nécessaire.');}applyRoleUI(me.user);if(me.user?.mustChangePassword){document.getElementById('forceCurrentPassword').value=form.password.value;form.reset();showForcedPasswordScreen();return;}await loadStateFromCloud();applyRoleUI(me.user);if(me.user?.profile)Object.assign(data.settings,{prenom:me.user.profile.firstName||'',nom:me.user.profile.lastName||'',ministere:me.user.profile.ministry||'',service:me.user.profile.department||'',poste:me.user.profile.position||'',phone:me.user.profile.phone||'',email:me.user.profile.email||'',username:me.user.username||'admin'});localStorage.setItem(KEY,JSON.stringify(data));applyPlatformSettings();showApplication();showView('dashboard');selectedPlatformProfile=null;form.reset();document.getElementById('loginUsername').value=data.settings.username||'admin';}
  catch(error){const box=document.getElementById('loginError');box.textContent=error.message||'Identifiants incorrects.';box.style.display='block';}
  finally{btn.disabled=false;btn.textContent='Se connecter';}
 }
@@ -148,31 +142,19 @@ async function loadPublications(){const box=document.getElementById('publication
 async function publishShowcaseItem(event){event.preventDefault();const f=event.currentTarget;try{await apiRequest('/api/admin/publications',{method:'POST',body:JSON.stringify({content_type:f.content_type.value,title:f.title.value,summary:f.summary.value,payload:{year:f.year.value?Number(f.year.value):undefined,value:f.value.value?Number(f.value.value):undefined,unit:f.unit.value}})});f.reset();await loadPublications();alert('Information publiée sur la vitrine publique.');}catch(e){alert(e.message||'Publication impossible.');}}
 async function togglePublication(id,is_published){try{await apiRequest('/api/admin/publications/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify({is_published})});await loadPublications();}catch(e){alert(e.message||'Modification impossible.');}}
 
-async function fileToProfilePhoto(file){
- if(!file || !['image/jpeg','image/png','image/webp'].includes(file.type)) throw new Error('Choisissez une image JPG, PNG ou WebP.');
- if(file.size>8*1024*1024) throw new Error('La photo originale ne doit pas dépasser 8 Mo.');
- const source=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Lecture de la photo impossible.'));reader.readAsDataURL(file);});
- const img=await new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Image illisible.'));image.src=source;});
- const canvas=document.createElement('canvas');const scale=Math.min(1,512/Math.max(img.width,img.height));canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
- const result=canvas.toDataURL('image/jpeg',0.78);if(result.length>750000)throw new Error('Cette photo reste trop volumineuse après compression. Choisissez une autre image.');return result;
-}
-function previewProfilePhoto(value){const preview=document.getElementById('profilePhotoPreview');if(!preview)return;preview.src=value||'';preview.hidden=!value;}
-function removeProfilePhoto(){data.settings.avatarUrl='';const input=document.getElementById('profilePhotoInput');if(input)input.value='';previewProfilePhoto('');applyPlatformSettings();}
-document.addEventListener('change',async event=>{if(event.target?.id!=='profilePhotoInput')return;try{const photo=await fileToProfilePhoto(event.target.files?.[0]);data.settings.avatarUrl=photo;previewProfilePhoto(photo);applyPlatformSettings();}catch(error){event.target.value='';alert(error.message||'Photo invalide.');}});
-
 async function saveUserProfile(form){
  const values=Object.fromEntries(new FormData(form).entries());
  const currentPassword=String(values.currentPassword||'');const newPassword=String(values.newPassword||'');
  delete values.currentPassword;delete values.newPassword;
- if(newPassword && !apiAuthenticated)throw new Error('Le changement du mot de passe nécessite une session active.');
+ if(newPassword && !apiAuthenticated)throw new Error('Le changement du mot de passe nécessite une session Cloudflare active.');
  if(newPassword && !currentPassword)throw new Error('Saisissez le mot de passe actuel pour confirmer le changement.');
  if(newPassword && newPassword.length<10)throw new Error('Le nouveau mot de passe doit contenir au moins 10 caractères.');
  Object.assign(data.settings,values);delete data.settings.password;
  save();applyPlatformSettings();
  if(apiAuthenticated){
-  await apiRequest('/api/profile',{method:'PUT',body:JSON.stringify({username:values.username,firstName:values.prenom,lastName:values.nom,ministry:values.ministere,department:values.service,position:values.poste,phone:values.phone,email:values.email,avatarUrl:data.settings.avatarUrl||''})});
+  await apiRequest('/api/profile',{method:'PUT',body:JSON.stringify({username:values.username,firstName:values.prenom,lastName:values.nom,ministry:values.ministere,department:values.service,position:values.poste,phone:values.phone,email:values.email})});
   if(newPassword){clearTimeout(cloudSyncTimer);await syncStateToCloud();await apiRequest('/api/auth/change-password',{method:'POST',body:JSON.stringify({currentPassword,newPassword})});apiAuthenticated=false;form.elements.currentPassword.value='';form.elements.newPassword.value='';showAuthScreen('Mot de passe modifié. Reconnectez-vous avec votre nouveau mot de passe.');return;}
-  alert('Les informations utilisateur ont été enregistrées dans la base de données sécurisée.');
+  alert('Les informations utilisateur ont été enregistrées dans Cloudflare D1.');
  }else{
   alert('Les informations utilisateur ont été enregistrées localement dans ce navigateur.');
  }
@@ -183,42 +165,7 @@ async function saveUserProfile(form){
 function save(){delete data.settings.password;delete data.settings.currentPassword;delete data.settings.newPassword;localStorage.setItem(KEY,JSON.stringify(data));updateStats();scheduleCloudSync();}
 function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));}
 function escAttr(v){return esc(v).replace(/`/g,'&#96;');}
-const HOME_WELCOME_MESSAGES = [
- 'Nous sommes heureux de vous accueillir. Que cette journée soit placée sous le signe du partage, de la réussite et de nouvelles opportunités.',
- 'Bienvenue sur votre espace de collaboration. Ensemble, faisons avancer les partenariats et les actions de développement.',
- 'Chaque partenariat ouvre de nouvelles perspectives. Nous vous souhaitons une excellente visite et un travail fructueux.',
- 'Ensemble, transformons les engagements en résultats concrets au service du développement du Sénégal.',
- 'La réussite collective commence par le partage de l’information et la qualité de la collaboration. Excellente journée !',
- 'Bienvenue ! Que votre passage sur la plateforme soit riche en échanges, en idées et en avancées positives.',
- 'Un objectif partagé, des partenaires engagés et des actions coordonnées : construisons ensemble des résultats durables.',
- 'Nous vous souhaitons la bienvenue. Que cette nouvelle visite soit l’occasion de découvrir, partager et progresser.',
- 'La coopération est une force. Merci de contribuer au suivi et à la valorisation des partenariats au Sénégal.',
- 'Une nouvelle journée, de nouvelles opportunités de collaboration et de progrès. Heureux de vous retrouver !',
- 'Bienvenue dans votre espace de travail. Avançons avec méthode, transparence et esprit d’équipe.',
- 'Ensemble, donnons plus de visibilité aux contributions et plus d’impact aux actions de développement.'
-];
-function getLocalGreeting(){
- // Utilise l'heure locale de l'appareil de l'utilisateur.
- const hour=Number(new Intl.DateTimeFormat('fr-FR',{hour:'2-digit',hourCycle:'h23',timeZone:'Africa/Dakar'}).format(new Date()));
- if(hour>=5 && hour<12)return 'Bonjour';
- if(hour>=12 && hour<18)return 'Bon après-midi';
- return 'Bonsoir';
-}
-function refreshHomeWelcomeMessage(){
- const el=document.querySelector('.home-welcome-message');
- if(!el)return;
- const storageKey='matrice_ptf_last_welcome_message';
- let previous=''; try{previous=sessionStorage.getItem(storageKey)||'';}catch(_){}
- const choices=HOME_WELCOME_MESSAGES.map((_,i)=>i).filter(i=>String(i)!==previous);
- const index=choices[Math.floor(Math.random()*choices.length)];
- el.textContent=HOME_WELCOME_MESSAGES[index];
- const greeting=document.querySelector('.home-greeting');
- if(greeting)greeting.innerHTML='<span class="home-greeting-star" aria-hidden="true">★</span> '+getLocalGreeting()+' et bienvenue sur votre plateforme !';
- try{sessionStorage.setItem(storageKey,String(index));}catch(_){}
-}
-refreshHomeWelcomeMessage();
-
-function showView(id,btn){const target=document.getElementById(id);if(!target)return;if(id==='accueil')refreshHomeWelcomeMessage();document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));target.classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));const navBtn=btn||document.querySelector(`.nav button[data-menu-id="${id}"]`);if(navBtn)navBtn.classList.add('active');document.querySelector('.main')?.classList.toggle('home-active',id==='accueil');document.getElementById('appRoot')?.classList.toggle('home-landing',id==='accueil');const t={tasks:'Gestion des tâches',messages:'Messagerie interne',agenda:'Agenda professionnel',notifications:'Notifications',accueil:'Accueil',dashboard:'Tableau de bord',matrice:'Matrice des partenaires',activites:'Activités',partenaires:'Partenaires',indicateurs:'Indicateurs',recherche:'Recherche globale',sauvegarde:'Sauvegarde / restauration',parametres:'Paramètres'};document.getElementById('title').textContent=t[id]||id;if(id==='dashboard'){drawCharts();loadCollabOverview();}if(id==='tasks')loadCollabTasks();if(id==='messages')loadInternalMessages();if(id==='agenda')loadCalendarEvents();if(id==='notifications')loadCollabNotifications();if(id==='activites')renderActivites();if(id==='partenaires')renderPartenairesFiches();if(id==='indicateurs')renderIndicateurs();if(id==='parametres'){renderSettings();if(currentAccess.role==='admin'){loadPlatformUsers();loadContactMessages();}}if(id==='utilisateurs'){loadPlatformUsers();loadPublications();}if(id==='matrice'){renderPartners();renderMatrix()}}
+function showView(id,btn){const target=document.getElementById(id);if(!target)return;document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));target.classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));const navBtn=btn||document.querySelector(`.nav button[data-menu-id="${id}"]`);if(navBtn)navBtn.classList.add('active');document.querySelector('.main')?.classList.toggle('home-active',id==='accueil');document.getElementById('appRoot')?.classList.toggle('home-landing',id==='accueil');const t={accueil:'Accueil',dashboard:'Tableau de bord',matrice:'Matrice des partenaires',activites:'Activités',partenaires:'Partenaires',indicateurs:'Indicateurs',recherche:'Recherche globale',sauvegarde:'Sauvegarde / restauration',parametres:'Paramètres'};document.getElementById('title').textContent=t[id]||id;if(id==='dashboard')drawCharts();if(id==='activites')renderActivites();if(id==='partenaires')renderPartenairesFiches();if(id==='indicateurs')renderIndicateurs();if(id==='parametres')renderSettings();if(id==='utilisateurs'){loadPlatformUsers();loadPublications();}if(id==='matrice'){renderPartners();renderMatrix()}}
 function goToDashboard(){const app=document.getElementById('appRoot'),chooser=document.getElementById('profileChooser'),auth=document.getElementById('authScreen');if(app)app.hidden=true;if(auth)auth.hidden=true;if(chooser)chooser.hidden=false;}
 function toggleCustomType(){let s=document.getElementById('partnerType');document.getElementById('customTypeWrap').style.display=s.value==='__custom__'?'flex':'none'}
 function addPartner(){let n=document.getElementById('partnerName').value.trim();if(!n)return alert('Saisissez le nom du partenaire.');let s=document.getElementById('partnerType'),type=s.value==='__custom__'?document.getElementById('customType').value.trim():s.value;if(!type)return alert('Veuillez saisir le nouveau type.');if(data.partners.some(p=>p.name.toLowerCase()===n.toLowerCase()))return alert('Ce partenaire existe déjà.');let values={};rubriques.forEach(r=>values[r]={interet:'',influence:'',contribution:''});data.partners.push({id:Date.now(),name:n,type,values});save();document.getElementById('partnerName').value='';document.getElementById('customType').value='';s.value='Public';toggleCustomType();renderPartners();document.getElementById('partnerSelect').value=data.partners.at(-1).id;renderMatrix();}
@@ -249,18 +196,6 @@ function applyPlatformSettings(){
  document.querySelector('.brand h1').innerHTML=FIXED_PLATFORM_NAME;
  document.querySelector('.brand p').textContent=FIXED_SUBTITLE;
  const displayName=[s.prenom,s.nom].filter(Boolean).join(' ')||'Utilisateur';
- const userBadge=document.getElementById('workspaceUserBadge');
- const userName=document.getElementById('workspaceUserName');
- const userPosition=document.getElementById('workspaceUserPosition');
- if(userBadge&&userName&&userPosition){
-  userName.textContent=displayName;
-  userPosition.textContent=String(s.poste||'Fonction non renseignée').trim();
-  const avatar=document.getElementById('workspaceUserAvatar'),fallback=document.getElementById('workspaceUserAvatarFallback');
-  if(avatar&&fallback){avatar.src=s.avatarUrl||'';avatar.hidden=!s.avatarUrl;fallback.hidden=!!s.avatarUrl;}
-  userBadge.hidden=!apiAuthenticated;
-  userBadge.title=displayName+' — '+userPosition.textContent;
-  previewProfilePhoto(s.avatarUrl||'');
- }
  document.querySelector('.sidebarBottom').innerHTML='<div class="copyright">'+esc(displayName)+'</div>'+FIXED_FOOTER+'<div id="cloudSyncStatus" class="cloud-sync-status" style="color:#d7eef0;margin-top:8px">Connexion…</div><button class="logout-btn" type="button" onclick="logoutUser()">Se déconnecter</button>';
  document.title=FIXED_PLATFORM_NAME;
 }
@@ -293,7 +228,7 @@ function syncConfigLists(){
  renderActivityPartnerOptions();
  renderActivityAxisOptions();
 }
-function rebuildNavigation(){const nav=document.querySelector('.nav');const core=[['accueil','Accueil','⌂'],['tasks','Tâches','☑'],['messages','Messagerie','✉'],['agenda','Agenda','▦'],['notifications','Notifications','♢'],['dashboard','Tableau de bord','▦'],['matrice','Matrice','▤'],['partenaires','Partenaires','◉'],['activites','Activités','◉'],['indicateurs','Indicateurs','◈'],['recherche','Recherche globale','⌕'],['sauvegarde','Sauvegarde / restauration','↕'],['parametres','Paramètres','⚙']];nav.innerHTML=core.map(([id,label,icon])=>`<button data-menu-id="${id}" class="${id==='accueil'?'active':''}" onclick="showView('${id}',this)">${icon} &nbsp; ${esc(label)}</button>`).join('');}
+function rebuildNavigation(){const nav=document.querySelector('.nav');const core=[['accueil','Accueil','⌂'],['dashboard','Tableau de bord','▦'],['matrice','Matrice','▤'],['partenaires','Partenaires','◉'],['activites','Activités','◉'],['indicateurs','Indicateurs','◈'],['recherche','Recherche globale','⌕'],['sauvegarde','Sauvegarde / restauration','↕'],['parametres','Paramètres','⚙']];nav.innerHTML=core.map(([id,label,icon])=>`<button data-menu-id="${id}" class="${id==='accueil'?'active':''}" onclick="showView('${id}',this)">${icon} &nbsp; ${esc(label)}</button>`).join('');}
 function resetSettingsInfo(){const f=document.getElementById('settingsInfoForm');['prenom','nom','ministere','service','poste','phone','email','username','currentPassword','newPassword'].forEach(k=>{if(f.elements[k])f.elements[k].value=defaultSettings[k]??''});['currentPassword','newPassword'].forEach(k=>{if(f.elements[k])f.elements[k].value=''});['prenom','nom','ministere','service','poste','phone','email','username'].forEach(k=>{data.settings[k]=defaultSettings[k]??''});saveSettings();renderSettings();alert('Les informations utilisateur ont été réinitialisées localement.');}
 function openFromSettings(id){const b=document.querySelector(`.nav button[data-menu-id="${id}"]`);showView(id,b);}
 
@@ -405,19 +340,3 @@ window.addEventListener('load',()=>{if(typeof Chart!=='undefined')drawCharts();}
 document.getElementById('loginForm')?.addEventListener('submit',handleLogin);
 document.getElementById('forcePasswordForm')?.addEventListener('submit',handleForcedPasswordChange);
 void bootstrapCloudAccount();
-
-
-// Collaboration V2 — données partagées via API Neon, jamais stockées dans localStorage.
-async function loadCollabOverview(){try{const r=await apiRequest('/api/collaboration/overview');const mb=document.getElementById('messageBadge'),nb=document.getElementById('notificationBadge');if(mb){mb.textContent=r.unreadMessages||0;mb.hidden=!r.unreadMessages;}if(nb){nb.textContent=r.unreadNotifications||0;nb.hidden=!r.unreadNotifications;}}catch(e){console.warn('Résumé collaboration:',e.message);}}
-async function loadCollabTasks(){const box=document.getElementById('tasksList');if(!box)return;try{const r=await apiRequest('/api/collaboration/tasks');box.innerHTML=(r.tasks||[]).length?'<div class="tablewrap"><table><thead><tr><th>Tâche</th><th>Responsable</th><th>Priorité</th><th>Échéance</th><th>Statut</th><th>Actions</th></tr></thead><tbody>'+r.tasks.map(t=>`<tr><td><b>${esc(t.title)}</b><br><small>${esc(t.description||'')}</small></td><td>${esc((t.assignee_first_name||'')+' '+(t.assignee_last_name||''))}</td><td>${esc(t.priority)}</td><td>${esc(t.due_date||'—')}</td><td><span class="badge">${esc(t.status)}</span></td><td>${t.status==='a_faire'||t.status==='en_attente'?`<button class="btn light" onclick="updateTaskStatus(${t.id},'en_cours')">Démarrer</button>`:''}${t.status==='en_cours'?`<button class="btn teal" onclick="submitTask(${t.id})">Soumettre</button>`:''}${currentAccess.role==='admin'&&t.status==='a_valider'?`<button class="btn primary" onclick="reviewTask(${t.id},'validate')">Valider</button><button class="btn danger" onclick="reviewTask(${t.id},'reject')">À reprendre</button>`:''}</td></tr>`).join('')+'</tbody></table></div>':'<div class="empty">Aucune tâche pour le moment.</div>';loadCollabOverview();}catch(e){box.textContent=e.message;}}
-async function createCollabTask(e){e.preventDefault();const f=e.currentTarget;const b=Object.fromEntries(new FormData(f));try{await apiRequest('/api/collaboration/tasks',{method:'POST',body:JSON.stringify(b)});f.reset();await loadCollabTasks();alert('Tâche créée.');}catch(x){alert(x.message);}}
-async function updateTaskStatus(id,status){try{await apiRequest(`/api/collaboration/tasks/${id}`,{method:'PATCH',body:JSON.stringify({status})});loadCollabTasks();}catch(e){alert(e.message);}}
-async function submitTask(id){const comment=prompt('Ajouter un commentaire de transmission (facultatif) :')||'';try{await apiRequest(`/api/collaboration/tasks/${id}`,{method:'PATCH',body:JSON.stringify({action:'submit',comment})});loadCollabTasks();}catch(e){alert(e.message);}}
-async function reviewTask(id,action){const comment=prompt(action==='validate'?'Commentaire de validation (facultatif) :':'Indiquez les éléments à reprendre :')||'';try{await apiRequest(`/api/collaboration/tasks/${id}`,{method:'PATCH',body:JSON.stringify({action,comment})});loadCollabTasks();}catch(e){alert(e.message);}}
-async function loadInternalMessages(){const box=document.getElementById('messagesList');if(!box)return;try{const r=await apiRequest('/api/collaboration/messages');box.innerHTML=(r.messages||[]).length?r.messages.map(m=>`<article class="panel" style="margin:8px 0"><div class="row"><b>${esc(m.subject)}</b><span class="badge">${m.read_at?'Lu':'Non lu'}</span><small>${new Date(m.created_at).toLocaleString('fr-FR')}</small></div><p>${esc(m.body)}</p><small>De : ${esc((m.sender_first_name||'')+' '+(m.sender_last_name||''))} · À : ${esc((m.recipient_first_name||'')+' '+(m.recipient_last_name||''))}</small>${!m.read_at?`<div><button class="btn light" onclick="markMessageRead(${m.id})">Marquer comme lu</button></div>`:''}</article>`).join(''):'<div class="empty">Aucun message.</div>';loadCollabOverview();}catch(e){box.textContent=e.message;}}
-async function sendInternalMessage(e){e.preventDefault();const f=e.currentTarget,b=Object.fromEntries(new FormData(f));try{await apiRequest('/api/collaboration/messages',{method:'POST',body:JSON.stringify(b)});f.reset();loadInternalMessages();alert('Message envoyé.');}catch(x){alert(x.message);}}
-async function markMessageRead(id){try{await apiRequest(`/api/collaboration/messages/${id}/read`,{method:'PATCH'});loadInternalMessages();}catch(e){alert(e.message);}}
-async function loadCalendarEvents(){const box=document.getElementById('eventsList');if(!box)return;try{const r=await apiRequest('/api/collaboration/events');box.innerHTML=(r.events||[]).length?r.events.map(x=>`<article class="panel" style="margin:8px 0"><b>${esc(x.title)}</b><p>${esc(x.description||'')}</p><div>${new Date(x.start_at).toLocaleString('fr-FR')} → ${new Date(x.end_at).toLocaleString('fr-FR')}</div><small>${esc(x.location||'')}</small></article>`).join(''):'<div class="empty">Aucun événement planifié.</div>';}catch(e){box.textContent=e.message;}}
-async function createCalendarEvent(e){e.preventDefault();const f=e.currentTarget,b=Object.fromEntries(new FormData(f));b.start_at=new Date(b.start_at).toISOString();b.end_at=new Date(b.end_at).toISOString();try{await apiRequest('/api/collaboration/events',{method:'POST',body:JSON.stringify(b)});f.reset();loadCalendarEvents();alert('Événement ajouté.');}catch(x){alert(x.message);}}
-async function loadCollabNotifications(){const box=document.getElementById('notificationsList');if(!box)return;try{const r=await apiRequest('/api/collaboration/notifications');box.innerHTML=(r.notifications||[]).length?r.notifications.map(n=>`<article class="panel" style="margin:8px 0"><div class="row"><b>${esc(n.title)}</b><span class="badge">${n.read_at?'Lue':'Nouvelle'}</span></div><p>${esc(n.body)}</p><small>${new Date(n.created_at).toLocaleString('fr-FR')}</small>${!n.read_at?` <button class="btn light" onclick="markNotificationRead(${n.id})">Marquer comme lue</button>`:''}</article>`).join(''):'<div class="empty">Aucune notification.</div>';loadCollabOverview();}catch(e){box.textContent=e.message;}}
-async function markNotificationRead(id){try{await apiRequest(`/api/collaboration/notifications/${id}/read`,{method:'PATCH'});loadCollabNotifications();}catch(e){alert(e.message);}}
