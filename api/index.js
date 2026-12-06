@@ -86,7 +86,7 @@ function safeUser(row) {
   };
 }
 async function getRequestIpHash(request) {
-  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const ip = (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() || request.headers.get('CF-Connecting-IP') || 'unknown';
   return sha256Hex(ip);
 }
 async function writeAudit(db, userId, action, ipHash, details = {}) {
@@ -162,7 +162,7 @@ app.post('/api/auth/login', async (c) => {
     return jsonError(c, 'Trop de tentatives. Réessayez dans quelques minutes.', 429);
   }
 
-  const user = await c.env.DB.prepare('SELECT * FROM users WHERE username = ? COLLATE NOCASE').bind(username).first();
+  const user = await c.env.DB.prepare('SELECT * FROM users WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?) ORDER BY CASE WHEN LOWER(username) = LOWER(?) THEN 0 ELSE 1 END LIMIT 1').bind(username, username, username).first();
   const candidateHash = user ? await hashPassword(password, user.password_salt, user.password_iterations) : await hashPassword(password, '00000000000000000000000000000000');
   const valid = Boolean(user && constantTimeEqual(candidateHash, user.password_hash));
   if (!valid) {
@@ -313,7 +313,7 @@ app.put('/api/state', requireAuth, requirePasswordUpdated, async (c) => {
   return c.json({ ok: true, records: records.length, updatedAt: new Date().toISOString() });
 });
 
-// Endpoints REST génériques pour les collections. Ils utilisent les mêmes enregistrements D1 que /api/state.
+// Endpoints REST génériques pour les collections. Ils utilisent les mêmes enregistrements PostgreSQL que /api/state.
 app.get('/api/collections/:collection', requireAuth, requirePasswordUpdated, async (c) => {
   const collection = resolveCollection(c.req.param('collection'));
   if (!COLLECTIONS.has(collection)) return jsonError(c, 'Collection inconnue.', 404);
@@ -381,17 +381,20 @@ function sanitizePermissions(input = {}) {
 // Gestion des comptes : uniquement administrateur. Le compte admin initial est protégé.
 app.get('/api/admin/users', requireAuth, requirePasswordUpdated, async c => {
   if ((await getRole(c)).role !== 'admin') return jsonError(c, 'Réservé à l’administrateur.', 403);
-  const { results=[] } = await c.env.DB.prepare(`SELECT u.id,u.username,u.first_name,u.last_name,u.email,COALESCE(r.role,CASE WHEN u.id='admin-root-001' THEN 'admin' ELSE 'utilisateur' END) role,COALESCE(r.permissions_json,'{}') permissions_json,COALESCE(r.active,1) active FROM users u LEFT JOIN user_roles r ON r.user_id=u.id ORDER BY u.username`).all();
+  const { results=[] } = await c.env.DB.prepare(`SELECT u.id,u.username,u.first_name,u.last_name,u.position,u.email,COALESCE(r.role,CASE WHEN u.id='admin-root-001' THEN 'admin' ELSE 'utilisateur' END) role,COALESCE(r.permissions_json,'{}') permissions_json,COALESCE(r.active,1) active FROM users u LEFT JOIN user_roles r ON r.user_id=u.id ORDER BY u.username`).all();
   return c.json({ok:true,users:results.map(x=>({...x,permissions:(()=>{try{return JSON.parse(x.permissions_json)}catch{return {}}})(),permissions_json:undefined}))});
 });
 app.post('/api/admin/users', requireAuth, requirePasswordUpdated, async c => {
   if ((await getRole(c)).role !== 'admin') return jsonError(c, 'Réservé à l’administrateur.', 403);
   let b; try { b=await c.req.json(); } catch { return jsonError(c,'Corps JSON invalide.'); }
-  const username=String(b.username||'').trim(), password=String(b.password||'');
-  if (!/^[a-zA-Z0-9._-]{3,80}$/.test(username) || password.length<10) return jsonError(c,'Identifiant invalide ou mot de passe inférieur à 10 caractères.');
+  const email=String(b.email||'').trim().toLowerCase(), password=String(b.password||'');
+  const emailValid=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length<=180;
+  if (!emailValid || password.length<10 || password.length>200) return jsonError(c,'Adresse email invalide ou mot de passe inférieur à 10 caractères.');
+  // L'adresse email devient le nom d'utilisateur unique du compte.
+  const username=email;
   const salt=randomHex(16), hash=await hashPassword(password,salt,PASSWORD_ITERATIONS), id=crypto.randomUUID();
-  try { await c.env.DB.prepare(`INSERT INTO users(id,username,password_hash,password_salt,password_iterations,first_name,last_name,email,must_change_password) VALUES(?,?,?,?,?,?,?,?,1)`).bind(id,username,hash,salt,PASSWORD_ITERATIONS,String(b.firstName||'').slice(0,100),String(b.lastName||'').slice(0,100),String(b.email||'').slice(0,180)).run(); }
-  catch { return jsonError(c,'Cet identifiant existe déjà.',409); }
+  try { await c.env.DB.prepare(`INSERT INTO users(id,username,password_hash,password_salt,password_iterations,first_name,last_name,position,email,must_change_password) VALUES(?,?,?,?,?,?,?,?,?,1)`).bind(id,username,hash,salt,PASSWORD_ITERATIONS,String(b.firstName||'').slice(0,100),String(b.lastName||'').slice(0,100),String(b.position||'').slice(0,160),email).run(); }
+  catch (error) { console.error('Création utilisateur impossible:', error); return jsonError(c,'Cette adresse email est déjà utilisée ou le compte ne peut pas être créé.',409); }
   await c.env.DB.prepare(`INSERT INTO user_roles(user_id,role,permissions_json,active) VALUES(?,?,?,1)`).bind(id,'utilisateur',JSON.stringify(sanitizePermissions(b.permissions||{}))).run();
   await writeAudit(c.env.DB,c.get('user').id,'user_created',await getRequestIpHash(c.req.raw),{username});
   return c.json({ok:true,id,username},201);
@@ -402,11 +405,42 @@ app.put('/api/admin/users/:id', requireAuth, requirePasswordUpdated, async c => 
   let b; try{b=await c.req.json()}catch{return jsonError(c,'Corps JSON invalide.');}
   const role=b.role==='admin'?'admin':'utilisateur', active=b.active===false?0:1, permissions=role==='admin'?{}:sanitizePermissions(b.permissions||{});
   const exists=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first(); if(!exists)return jsonError(c,'Utilisateur introuvable.',404);
+  if (typeof b.position === 'string') await c.env.DB.prepare('UPDATE users SET position=? WHERE id=?').bind(b.position.trim().slice(0,160),id).run();
   await c.env.DB.prepare(`INSERT INTO user_roles(user_id,role,permissions_json,active,updated_at) VALUES(?,?,?,?,datetime('now')) ON CONFLICT(user_id) DO UPDATE SET role=excluded.role,permissions_json=excluded.permissions_json,active=excluded.active,updated_at=datetime('now')`).bind(id,role,JSON.stringify(permissions),active).run();
   if(!active) await c.env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(id).run();
   await writeAudit(c.env.DB,c.get('user').id,'user_permissions_updated',await getRequestIpHash(c.req.raw),{target:id,role,active});
   return c.json({ok:true});
 });
+// Formulaire de contact public : les messages sont conservés dans Neon et consultables par l'administrateur.
+app.post('/api/public/contact', async c => {
+  let b; try { b = await c.req.json(); } catch { return jsonError(c, 'Formulaire invalide.'); }
+  if (String(b.website || '').trim()) return c.json({ ok: true, message: 'Votre message a été envoyé.' }, 201); // honeypot anti-robot
+  const firstName = String(b.firstName || '').trim();
+  const lastName = String(b.lastName || '').trim();
+  const email = String(b.email || '').trim().toLowerCase();
+  const contact = String(b.contact || '').trim();
+  const message = String(b.message || '').trim();
+  if (!firstName || !lastName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !contact || !message) return jsonError(c, 'Veuillez renseigner tous les champs obligatoires avec une adresse email valide.');
+  if (firstName.length > 100 || lastName.length > 100 || email.length > 180 || contact.length > 60 || message.length > 5000) return jsonError(c, 'Un champ dépasse la longueur autorisée.');
+  const id = crypto.randomUUID();
+  await c.env.DB.prepare(`INSERT INTO contact_messages (id, first_name, last_name, email, contact, message, status) VALUES (?, ?, ?, ?, ?, ?, 'nouveau')`)
+    .bind(id, firstName, lastName, email, contact, message).run();
+  return c.json({ ok: true, message: 'Votre message a bien été transmis à l’administration.' }, 201);
+});
+app.get('/api/admin/contact-messages', requireAuth, requirePasswordUpdated, async c => {
+  if ((await getRole(c)).role !== 'admin') return jsonError(c, 'Réservé à l’administrateur.', 403);
+  const { results = [] } = await c.env.DB.prepare(`SELECT id, first_name, last_name, email, contact, message, status, created_at FROM contact_messages ORDER BY created_at DESC LIMIT 300`).all();
+  return c.json({ ok: true, messages: results });
+});
+app.patch('/api/admin/contact-messages/:id', requireAuth, requirePasswordUpdated, async c => {
+  if ((await getRole(c)).role !== 'admin') return jsonError(c, 'Réservé à l’administrateur.', 403);
+  let b; try { b = await c.req.json(); } catch { return jsonError(c, 'Corps JSON invalide.'); }
+  const status = ['nouveau', 'lu', 'traite'].includes(b.status) ? b.status : null;
+  if (!status) return jsonError(c, 'Statut de message invalide.');
+  await c.env.DB.prepare(`UPDATE contact_messages SET status=?, updated_at=NOW()::timestamp::text WHERE id=?`).bind(status, c.req.param('id')).run();
+  return c.json({ ok: true });
+});
+
 app.get('/api/public/showcase', async c => {
   const {results=[]}=await c.env.DB.prepare(`SELECT id,content_type,title,summary,payload_json,published_at FROM public_publications WHERE is_published=1 ORDER BY published_at DESC`).all();
   const items=results.map(r=>{let payload={};try{payload=JSON.parse(r.payload_json||'{}')}catch{}return {...r,payload,payload_json:undefined}});
@@ -435,10 +469,29 @@ app.patch('/api/admin/publications/:id', requireAuth, requirePasswordUpdated, as
 });
 
 app.all('/api/*', (c) => c.json({ ok: false, error: 'Route API introuvable.' }, 404));
-app.notFound((c) => c.env.ASSETS.fetch(c.req.raw));
+app.notFound((c) => c.json({ ok: false, error: 'Ressource introuvable.' }, 404));
 app.onError((error, c) => {
-  console.error('Erreur Worker API', error);
+  console.error('Erreur API', error);
   return c.json({ ok: false, error: 'Une erreur interne est survenue.' }, 500);
+});
+
+
+// ---- V3 : espace partenaire isolé ----
+app.get('/api/partner/me', async (c) => {
+  const user = await requireUser(c);
+  if (!user || user.role !== 'partenaire') return jsonError(c, 'Accès réservé au partenaire.', 403);
+  return c.json({ id: user.id, username: user.username, partner_id: user.partner_id || null, role: user.role });
+});
+app.get('/api/partner/activities', async (c) => {
+  const user = await requireUser(c);
+  if (!user || user.role !== 'partenaire' || !user.partner_id) return jsonError(c, 'Accès réservé au partenaire.', 403);
+  const { results = [] } = await pool.query(
+    `SELECT a.* FROM activities a
+     JOIN activity_partners ap ON ap.activity_id = a.id
+     WHERE ap.partner_id = $1 ORDER BY a.created_at DESC`,
+    [user.partner_id]
+  );
+  return c.json(results);
 });
 
 export default app;
