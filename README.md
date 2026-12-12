@@ -95,22 +95,9 @@ Pour une base Neon déjà initialisée, exécuter une seule fois `migrations/neo
 - Cette version stocke les messages dans la boîte de réception de la plateforme. L'envoi d'une notification par email nécessite une configuration complémentaire d'un service de messagerie (SMTP ou fournisseur transactionnel).
 
 
-# VERSION UNIFIÉE V3
-
-Cette version fusionne :
-- la base V2 ;
-- les évolutions Vercel/Neon (gestion utilisateurs, e-mail, contact) ;
-- le choix des trois profils issu de la version Cloudflare, adapté à Vercel/Neon ;
-- le rôle partenaire et l'isolation des données.
-
-## Profils
-- Administrateur
-- Utilisateur
-- Partenaire (espace personnel isolé)
-- Vitrine publique séparée
-
-## Migration
-Exécuter : migrations/neon-v3-partner-isolation.sql
-
-## Règle absolue
-Un partenaire ne doit jamais accéder aux données d'un autre partenaire, même via l'API.
+# VERSION V3 UNIFIÉE
+Base : MATRICE_PTF_SENEGAL_V2 (+ en-tête DGPPE, profil Partenaire, comptes partenaires, rapport PDF).
+1. Exécuter dans Neon : `migrations/neon-v3-partenaires.sql` (après les migrations existantes).
+2. Admin > Paramètres > Gestion des utilisateurs : section « Comptes partenaires ».
+3. Un partenaire ne peut appeler que `/api/partner/*` et les routes d'authentification (garde dans `requireAuth`).
+Limites connues : les indicateurs ne sont pas rattachés à un partenaire dans le modèle de données actuel ; ils ne sont donc pas exposés à l'espace partenaire.
