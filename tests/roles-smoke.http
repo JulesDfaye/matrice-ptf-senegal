@@ -1,31 +1,14 @@
-### V3 - routes réellement montées
-GET http://localhost:3000/api/health
-###
-# 1. Admin
-POST http://localhost:3000/api/auth/login
+### Profil courant (session requise)
+GET http://localhost:8787/api/access/me
+
+### Liste utilisateurs (admin uniquement)
+GET http://localhost:8787/api/access/users
+
+### Publication publique (admin uniquement)
+POST http://localhost:8787/api/access/publications
 Content-Type: application/json
 
-{"username":"admin","password":"VOTRE_MOT_DE_PASSE"}
-###
-GET http://localhost:3000/api/admin/users
-###
-GET http://localhost:3000/api/admin/publications
-###
-GET http://localhost:3000/api/admin/partner-directory
-###
-GET http://localhost:3000/api/admin/partner-accounts
-###
-# 2. Partenaire A (après création + changement du mot de passe) : doit voir uniquement ses données
-POST http://localhost:3000/api/auth/login
-Content-Type: application/json
+{"content_type":"statistic","title":"Exemple de chiffre validé","summary":"Chiffre de démonstration à remplacer par une donnée validée.","payload":{"value":12,"unit":"projets","year":2026}}
 
-{"username":"NOM PARTENAIRE A","password":"MOT_DE_PASSE_PERSONNEL"}
-###
-GET http://localhost:3000/api/partner/data
-###
-# Doivent répondre 403 pour un partenaire :
-GET http://localhost:3000/api/state
-###
-GET http://localhost:3000/api/collections/activites
-###
-GET http://localhost:3000/api/admin/users
+### Vitrine publique (sans session)
+GET http://localhost:8787/api/public/showcase

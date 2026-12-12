@@ -77,7 +77,7 @@ function safeUser(row) {
   return {
     id: row.id,
     username: row.username,
-    role: row.role || 'utilisateur', permissions: row.permissions || {}, partnerName: row.partner_name || '',
+    role: row.role || 'utilisateur', permissions: row.permissions || {},
     mustChangePassword: Boolean(row.must_change_password),
     profile: {
       firstName: row.first_name || '', lastName: row.last_name || '', ministry: row.ministry || '',
@@ -100,7 +100,6 @@ async function requireAuth(c, next) {
   const tokenHash = await sha256Hex(token);
   const row = await c.env.DB.prepare(`
     SELECT u.id, u.username, u.first_name, u.last_name, u.ministry, u.department, u.position, u.phone, u.email, u.must_change_password,
-      u.partner_id, u.partner_name,
       COALESCE(r.role, CASE WHEN u.id='admin-root-001' THEN 'admin' ELSE 'utilisateur' END) AS role,
       COALESCE(r.permissions_json,'{}') AS permissions_json, COALESCE(r.active,1) AS role_active
     FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN user_roles r ON r.user_id=u.id
@@ -109,11 +108,6 @@ async function requireAuth(c, next) {
   if (!row || !row.role_active) { clearSessionCookie(c); return jsonError(c, 'Session expirée ou compte désactivé.', 401); }
   try { row.permissions = JSON.parse(row.permissions_json || '{}'); } catch { row.permissions = {}; }
   c.set('user', row);
-  if (row.role === 'partenaire') {
-    const path = new URL(c.req.url).pathname;
-    const allowed = path.startsWith('/api/partner/') || ['/api/auth/me', '/api/auth/logout', '/api/auth/change-password'].includes(path);
-    if (!allowed) return jsonError(c, 'Accès non autorisé pour le profil Partenaire.', 403);
-  }
   await next();
 }
 async function requirePasswordUpdated(c, next) {
@@ -411,7 +405,6 @@ app.put('/api/admin/users/:id', requireAuth, requirePasswordUpdated, async c => 
   let b; try{b=await c.req.json()}catch{return jsonError(c,'Corps JSON invalide.');}
   const role=b.role==='admin'?'admin':'utilisateur', active=b.active===false?0:1, permissions=role==='admin'?{}:sanitizePermissions(b.permissions||{});
   const exists=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first(); if(!exists)return jsonError(c,'Utilisateur introuvable.',404);
-  const cur=await c.env.DB.prepare('SELECT role FROM user_roles WHERE user_id=?').bind(id).first(); if(cur?.role==='partenaire') return jsonError(c,'Gérez ce compte depuis « Comptes partenaires ».',400);
   if (typeof b.position === 'string') await c.env.DB.prepare('UPDATE users SET position=? WHERE id=?').bind(b.position.trim().slice(0,160),id).run();
   await c.env.DB.prepare(`INSERT INTO user_roles(user_id,role,permissions_json,active,updated_at) VALUES(?,?,?,?,datetime('now')) ON CONFLICT(user_id) DO UPDATE SET role=excluded.role,permissions_json=excluded.permissions_json,active=excluded.active,updated_at=datetime('now')`).bind(id,role,JSON.stringify(permissions),active).run();
   if(!active) await c.env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(id).run();
@@ -549,77 +542,6 @@ app.notFound((c) => c.json({ ok: false, error: 'Ressource introuvable.' }, 404))
 app.onError((error, c) => {
   console.error('Erreur API', error);
   return c.json({ ok: false, error: 'Une erreur interne est survenue.' }, 500);
-});
-
-
-// ================= V3 : PARTENAIRES =================
-const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
-async function readCollectionItems(db, collection) {
-  const rows = await db.prepare('SELECT payload FROM platform_records WHERE user_id=? AND collection=?').bind(DATA_OWNER_ID, collection).all();
-  return (rows.results || []).map((r) => { try { return JSON.parse(r.payload); } catch { return null; } }).filter(Boolean);
-}
-const needAdmin = async (c) => (await getRole(c)).role === 'admin';
-
-app.get('/api/admin/partner-directory', requireAuth, requirePasswordUpdated, async (c) => {
-  if (!(await needAdmin(c))) return jsonError(c, 'Réservé à l’administrateur.', 403);
-  const fiches = await readCollectionItems(c.env.DB, 'partenairesFiches');
-  return c.json({ ok: true, items: fiches.filter((f) => f.nom).map((f) => ({ id: String(f.id), nom: f.nom })) });
-});
-app.get('/api/admin/partner-accounts', requireAuth, requirePasswordUpdated, async (c) => {
-  if (!(await needAdmin(c))) return jsonError(c, 'Réservé à l’administrateur.', 403);
-  const { results = [] } = await c.env.DB.prepare(`SELECT u.id,u.username,u.partner_id,u.partner_name,u.last_login_at,u.updated_at,r.active FROM users u JOIN user_roles r ON r.user_id=u.id WHERE r.role='partenaire' ORDER BY u.username`).all();
-  return c.json({ ok: true, items: results });
-});
-app.post('/api/admin/partner-accounts', requireAuth, requirePasswordUpdated, async (c) => {
-  if (!(await needAdmin(c))) return jsonError(c, 'Réservé à l’administrateur.', 403);
-  let b; try { b = await c.req.json(); } catch { return jsonError(c, 'Corps JSON invalide.'); }
-  const fiches = await readCollectionItems(c.env.DB, 'partenairesFiches');
-  const fiche = fiches.find((f) => String(f.id) === String(b.ficheId));
-  if (!fiche || !String(fiche.nom || '').trim()) return jsonError(c, 'Fiche partenaire introuvable.', 404);
-  const name = String(fiche.nom).trim().slice(0, 80);
-  const id = crypto.randomUUID(), salt = randomHex(16);
-  const hash = await hashPassword(name.toUpperCase(), salt, PASSWORD_ITERATIONS);
-  try {
-    await c.env.DB.prepare('INSERT INTO users(id,username,password_hash,password_salt,password_iterations,position,must_change_password,partner_id,partner_name) VALUES(?,?,?,?,?,?,1,?,?)')
-      .bind(id, name, hash, salt, PASSWORD_ITERATIONS, 'Partenaire', String(fiche.id), name).run();
-  } catch (e) { console.error(e); return jsonError(c, 'Un compte existe déjà pour ce partenaire ou ce nom est déjà utilisé.', 409); }
-  await c.env.DB.prepare("INSERT INTO user_roles(user_id,role,permissions_json,active) VALUES(?,?,?,1)").bind(id, 'partenaire', '{}').run();
-  await writeAudit(c.env.DB, c.get('user').id, 'partner_account_created', await getRequestIpHash(c.req.raw), { partner: name });
-  return c.json({ ok: true, id, username: name }, 201);
-});
-async function partnerTarget(c) {
-  const row = await c.env.DB.prepare("SELECT u.id,u.partner_name,r.active FROM users u JOIN user_roles r ON r.user_id=u.id WHERE u.id=? AND r.role='partenaire'").bind(c.req.param('id')).first();
-  return row;
-}
-app.post('/api/admin/partner-accounts/:id/reset-password', requireAuth, requirePasswordUpdated, async (c) => {
-  if (!(await needAdmin(c))) return jsonError(c, 'Réservé à l’administrateur.', 403);
-  const t = await partnerTarget(c); if (!t) return jsonError(c, 'Compte partenaire introuvable.', 404);
-  const salt = randomHex(16), hash = await hashPassword(String(t.partner_name).toUpperCase(), salt, PASSWORD_ITERATIONS);
-  await c.env.DB.prepare("UPDATE users SET password_hash=?,password_salt=?,password_iterations=?,must_change_password=1,updated_at=datetime('now') WHERE id=?").bind(hash, salt, PASSWORD_ITERATIONS, t.id).run();
-  await c.env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(t.id).run();
-  await writeAudit(c.env.DB, c.get('user').id, 'partner_password_reset', await getRequestIpHash(c.req.raw), { target: t.id });
-  return c.json({ ok: true });
-});
-app.post('/api/admin/partner-accounts/:id/toggle', requireAuth, requirePasswordUpdated, async (c) => {
-  if (!(await needAdmin(c))) return jsonError(c, 'Réservé à l’administrateur.', 403);
-  const t = await partnerTarget(c); if (!t) return jsonError(c, 'Compte partenaire introuvable.', 404);
-  const active = Number(t.active) ? 0 : 1;
-  await c.env.DB.prepare("UPDATE user_roles SET active=?,updated_at=datetime('now') WHERE user_id=?").bind(active, t.id).run();
-  if (!active) await c.env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(t.id).run();
-  await writeAudit(c.env.DB, c.get('user').id, 'partner_account_toggled', await getRequestIpHash(c.req.raw), { target: t.id, active });
-  return c.json({ ok: true, active: Boolean(active) });
-});
-// Données du partenaire connecté : le partenaire est TOUJOURS pris dans la session serveur.
-app.get('/api/partner/data', requireAuth, requirePasswordUpdated, async (c) => {
-  const u = c.get('user');
-  if (u.role !== 'partenaire' || !u.partner_id) return jsonError(c, 'Réservé au profil Partenaire.', 403);
-  const me = norm(u.partner_name);
-  const fiches = (await readCollectionItems(c.env.DB, 'partenairesFiches')).filter((f) => String(f.id) === String(u.partner_id) || norm(f.nom) === me);
-  const activites = (await readCollectionItems(c.env.DB, 'activites'))
-    .filter((a) => String(a.partenaire || '').split('|').some((p) => norm(p) === me))
-    .map((a) => ({ id: a.id, nom: a.nom, axe: a.axe, budget: a.budget, contribution: a.contribution, dateDebut: a.dateDebut, dateFin: a.dateFin, objectifs: a.objectifs, zone: a.zone, execution: a.execution, livrables: a.livrables, respectDelais: a.respectDelais, partenaire: u.partner_name }));
-  const safeFiches = fiches.map((f) => ({ id: f.id, nom: f.nom, categorie: f.categorie, pays: f.pays, axe: f.axe, secteur: f.secteur, dateDebut: f.dateDebut, dateFin: f.dateFin, zone: f.zone, typeContribution: f.typeContribution, financement: f.financement, montant: f.montant, typeLivrable: f.typeLivrable }));
-  return c.json({ ok: true, partner: { id: u.partner_id, nom: u.partner_name }, fiches: safeFiches, activites });
 });
 
 export default app;

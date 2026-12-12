@@ -65,13 +65,14 @@ async function loadStateFromCloud(){
 function backToWelcome(){const chooser=document.getElementById('profileChooser'),app=document.getElementById('appRoot');if(chooser)chooser.hidden=true;if(app)app.hidden=false;showView('accueil');}
 function backToProfiles(){selectedPlatformProfile=null;const auth=document.getElementById('authScreen'),chooser=document.getElementById('profileChooser');if(auth)auth.hidden=true;if(chooser)chooser.hidden=false;const form=document.getElementById('loginForm');if(form)form.reset();}
 function selectPlatformProfile(profile){
- if(!['admin','utilisateur','partenaire'].includes(profile))return;
+ if(profile==='visiteur'){window.location.href='/vitrine.html';return;}
+ if(!['admin','utilisateur'].includes(profile))return;
  selectedPlatformProfile=profile;showAuthScreen();
 }
 function showAuthScreen(message=''){
  const auth=document.getElementById('authScreen'),app=document.getElementById('appRoot'),chooser=document.getElementById('profileChooser');
  if(chooser)chooser.hidden=true;if(app)app.hidden=true;
- const title=document.getElementById('authTitle');if(title)title.textContent=selectedPlatformProfile==='admin'?'Connexion — Espace administrateur':selectedPlatformProfile==='partenaire'?'Connexion — Espace partenaire':'Connexion — Espace utilisateur';
+ const title=document.getElementById('authTitle');if(title)title.textContent=selectedPlatformProfile==='admin'?'Connexion — Espace administrateur':'Connexion — Espace utilisateur';
  if(auth){auth.hidden=false;const err=document.getElementById('loginError');if(err){err.textContent=message;err.style.display=message?'block':'none';}const login=document.getElementById('loginForm'),force=document.getElementById('forcePasswordForm');if(login)login.hidden=false;if(force)force.hidden=true;const forceErr=document.getElementById('forcePasswordError');if(forceErr){forceErr.textContent='';forceErr.style.display='none';}}
  if(app)app.hidden=true;
 }
@@ -113,7 +114,6 @@ async function bootstrapCloudAccount(){
   if(!response.ok){showAuthScreen('Le service sécurisé est temporairement indisponible. Réessayez.');return;}
   const session=await response.json();apiAuthenticated=true;applyRoleUI(session.user);
   if(session.user?.mustChangePassword){showForcedPasswordScreen();return;}
-  if(session.user?.role==='partenaire'){await showPartnerSpace(session.user);return;}
   await loadStateFromCloud();applyRoleUI(session.user);
   if(session.user?.profile){Object.assign(data.settings,{prenom:session.user.profile.firstName||'',nom:session.user.profile.lastName||'',ministere:session.user.profile.ministry||'',service:session.user.profile.department||'',poste:session.user.profile.position||'',phone:session.user.profile.phone||'',email:session.user.profile.email||'',username:session.user.username||'admin'});localStorage.setItem(KEY,JSON.stringify(data));applyPlatformSettings();}
   showApplication();
@@ -125,7 +125,7 @@ async function bootstrapCloudAccount(){
 }
 async function handleLogin(event){
  event.preventDefault();const form=event.currentTarget,btn=form.querySelector('button[type="submit"]');btn.disabled=true;btn.textContent='Connexion…';
- try{await apiRequest('/api/auth/login',{method:'POST',body:JSON.stringify({username:form.username.value.trim(),password:form.password.value})});apiAuthenticated=true;const me=await apiRequest('/api/auth/me');if(selectedPlatformProfile && me.user?.role!==selectedPlatformProfile){await apiRequest('/api/auth/logout',{method:'POST'}).catch(()=>{});apiAuthenticated=false;throw new Error('Ce compte ne correspond pas au profil choisi ('+({admin:'Administrateur',utilisateur:'Utilisateur',partenaire:'Partenaire'}[selectedPlatformProfile]||selectedPlatformProfile)+'). Retournez au choix du profil.');}applyRoleUI(me.user);if(me.user?.mustChangePassword){document.getElementById('forceCurrentPassword').value=form.password.value;form.reset();showForcedPasswordScreen();return;}if(me.user?.role==='partenaire'){form.reset();await showPartnerSpace(me.user);return;}await loadStateFromCloud();applyRoleUI(me.user);if(me.user?.profile)Object.assign(data.settings,{prenom:me.user.profile.firstName||'',nom:me.user.profile.lastName||'',ministere:me.user.profile.ministry||'',service:me.user.profile.department||'',poste:me.user.profile.position||'',phone:me.user.profile.phone||'',email:me.user.profile.email||'',username:me.user.username||'admin'});localStorage.setItem(KEY,JSON.stringify(data));applyPlatformSettings();showApplication();showView('dashboard');selectedPlatformProfile=null;form.reset();document.getElementById('loginUsername').value=data.settings.username||'admin';}
+ try{await apiRequest('/api/auth/login',{method:'POST',body:JSON.stringify({username:form.username.value.trim(),password:form.password.value})});apiAuthenticated=true;const me=await apiRequest('/api/auth/me');if(selectedPlatformProfile && me.user?.role!==selectedPlatformProfile){await apiRequest('/api/auth/logout',{method:'POST'}).catch(()=>{});apiAuthenticated=false;throw new Error(selectedPlatformProfile==='admin'?'Ce compte ne possède pas le profil Administrateur. Choisissez le profil Utilisateur si nécessaire.':'Ce compte ne possède pas le profil Utilisateur. Choisissez le profil Administrateur si nécessaire.');}applyRoleUI(me.user);if(me.user?.mustChangePassword){document.getElementById('forceCurrentPassword').value=form.password.value;form.reset();showForcedPasswordScreen();return;}await loadStateFromCloud();applyRoleUI(me.user);if(me.user?.profile)Object.assign(data.settings,{prenom:me.user.profile.firstName||'',nom:me.user.profile.lastName||'',ministere:me.user.profile.ministry||'',service:me.user.profile.department||'',poste:me.user.profile.position||'',phone:me.user.profile.phone||'',email:me.user.profile.email||'',username:me.user.username||'admin'});localStorage.setItem(KEY,JSON.stringify(data));applyPlatformSettings();showApplication();showView('dashboard');selectedPlatformProfile=null;form.reset();document.getElementById('loginUsername').value=data.settings.username||'admin';}
  catch(error){const box=document.getElementById('loginError');box.textContent=error.message||'Identifiants incorrects.';box.style.display='block';}
  finally{btn.disabled=false;btn.textContent='Se connecter';}
 }
@@ -362,56 +362,3 @@ async function loadCalendarEvents(){const box=document.getElementById('eventsLis
 async function createCalendarEvent(e){e.preventDefault();const f=e.currentTarget,b=Object.fromEntries(new FormData(f));b.start_at=new Date(b.start_at).toISOString();b.end_at=new Date(b.end_at).toISOString();try{await apiRequest('/api/collaboration/events',{method:'POST',body:JSON.stringify(b)});f.reset();loadCalendarEvents();alert('Événement ajouté.');}catch(x){alert(x.message);}}
 async function loadCollabNotifications(){const box=document.getElementById('notificationsList');if(!box)return;try{const r=await apiRequest('/api/collaboration/notifications');box.innerHTML=(r.notifications||[]).length?r.notifications.map(n=>`<article class="panel" style="margin:8px 0"><div class="row"><b>${esc(n.title)}</b><span class="badge">${n.read_at?'Lue':'Nouvelle'}</span></div><p>${esc(n.body)}</p><small>${new Date(n.created_at).toLocaleString('fr-FR')}</small>${!n.read_at?` <button class="btn light" onclick="markNotificationRead(${n.id})">Marquer comme lue</button>`:''}</article>`).join(''):'<div class="empty">Aucune notification.</div>';loadCollabOverview();}catch(e){box.textContent=e.message;}}
 async function markNotificationRead(id){try{await apiRequest(`/api/collaboration/notifications/${id}/read`,{method:'PATCH'});loadCollabNotifications();}catch(e){alert(e.message);}}
-
-
-// ================= V3 : ESPACE PARTENAIRE =================
-let partnerReport=null;
-async function showPartnerSpace(user){
- currentAccess={role:'partenaire',permissions:{}};
- showApplication();
- document.querySelectorAll('.nav button').forEach(b=>{b.hidden=true;});
- document.querySelectorAll('.top .actions .btn').forEach(b=>{b.hidden=true;});
- showView('espacePartenaire');
- const host=document.getElementById('partnerSpace');
- try{partnerReport=await apiRequest('/api/partner/data');renderPartnerSpace(host,partnerReport);}
- catch(e){host.innerHTML='<h3>Espace partenaire</h3><p>'+esc(e.message||'Données indisponibles.')+'</p>';}
-}
-function fmtFcfa(n){return Number(n||0).toLocaleString('fr-FR')+' FCFA';}
-function renderPartnerSpace(host,r){
- const f=r.fiches||[],a=r.activites||[];
- const total=f.reduce((s,x)=>s+Number(x.montant||0),0);
- host.innerHTML=`<h3>Espace partenaire — ${esc(r.partner.nom)}</h3>
- <div class="actions"><button class="btn teal" onclick="exportPartnerReportPDF()">Exporter le rapport en PDF</button></div>
- <div class="partner-kpis"><div><b>${a.length}</b>Activités</div><div><b>${f.length}</b>Fiches / contributions</div><div><b>${esc(fmtFcfa(total))}</b>Financements</div></div>
- <h4>Mes contributions et financements</h4>
- <table class="partner-table"><tr><th>Type de contribution</th><th>Financement</th><th>Montant</th><th>Livrable</th><th>Période</th></tr>${f.map(x=>`<tr><td>${esc(x.typeContribution)}</td><td>${esc(x.financement)}</td><td>${esc(fmtFcfa(x.montant))}</td><td>${esc(x.typeLivrable)}</td><td>${esc(x.dateDebut)} → ${esc(x.dateFin)}</td></tr>`).join('')||'<tr><td colspan="5">Aucune donnée.</td></tr>'}</table>
- <h4>Mes activités</h4>
- <table class="partner-table"><tr><th>Activité</th><th>Axe</th><th>Budget</th><th>Exécution</th><th>Livrables</th><th>Période</th></tr>${a.map(x=>`<tr><td>${esc(x.nom)}</td><td>${esc(x.axe)}</td><td>${esc(fmtFcfa(x.budget))}</td><td>${esc(x.execution)} %</td><td>${esc(x.livrables)}</td><td>${esc(x.dateDebut)} → ${esc(x.dateFin)}</td></tr>`).join('')||'<tr><td colspan="6">Aucune activité.</td></tr>'}</table>`;
-}
-function exportPartnerReportPDF(){
- if(!partnerReport)return;const r=partnerReport,w=window.open('','_blank');
- if(!w){alert('Autorisez les fenêtres pop-up pour générer le PDF.');return;}
- const rows=(arr,cols)=>arr.map(x=>'<tr>'+cols.map(c=>'<td>'+esc(typeof c==='function'?c(x):x[c])+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="9">Aucune donnée.</td></tr>';
- w.document.write(`<html><head><meta charset="utf-8"><title>Rapport partenaire</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#152c20}h1{color:#087a45;margin:0}table{width:100%;border-collapse:collapse;margin:8px 0 18px}th,td{border:1px solid #ccd5cf;padding:5px 8px;font-size:12px;text-align:left}th{background:#eef5f0}.sub{color:#53645a;margin:2px 0 18px}</style></head><body>
- <p class="sub">République du Sénégal — Direction Générale de la Planification et des Politiques Economiques (DGPPE)</p>
- <h1>Rapport partenaire : ${esc(r.partner.nom)}</h1><p class="sub">Généré le ${esc(new Date().toLocaleString('fr-FR'))}</p>
- <h3>Contributions et financements</h3><table><tr><th>Contribution</th><th>Financement</th><th>Montant</th><th>Livrable</th><th>Début</th><th>Fin</th></tr>${rows(r.fiches,['typeContribution','financement',x=>fmtFcfa(x.montant),'typeLivrable','dateDebut','dateFin'])}</table>
- <h3>Activités</h3><table><tr><th>Activité</th><th>Axe</th><th>Budget</th><th>Exécution %</th><th>Livrables</th><th>Début</th><th>Fin</th></tr>${rows(r.activites,['nom','axe',x=>fmtFcfa(x.budget),'execution','livrables','dateDebut','dateFin'])}</table>
- <script>window.onload=function(){window.print()}<\/script></body></html>`);
- w.document.close();
-}
-
-// ================= V3 : ADMIN — COMPTES PARTENAIRES =================
-async function loadPartnerAccounts(){
- const list=document.getElementById('partnerAccountsList'),sel=document.getElementById('partnerAccountFiche');
- if(!list||!sel)return;
- try{
-  const [dir,acc]=await Promise.all([apiRequest('/api/admin/partner-directory'),apiRequest('/api/admin/partner-accounts')]);
-  sel.innerHTML=dir.items.map(x=>`<option value="${esc(x.id)}">${esc(x.nom)}</option>`).join('');
-  list.innerHTML=acc.items.length?`<table class="partner-table"><tr><th>Partenaire</th><th>Statut</th><th>Dernière connexion</th><th>Actions</th></tr>${acc.items.map(u=>`<tr><td>${esc(u.partner_name||u.username)}</td><td>${Number(u.active)?'Actif':'Désactivé'}</td><td>${esc(u.last_login_at||'—')}</td><td><button class="btn light" onclick="resetPartnerAccount('${esc(u.id)}')">Réinitialiser</button> <button class="btn light" onclick="togglePartnerAccount('${esc(u.id)}')">${Number(u.active)?'Désactiver':'Activer'}</button></td></tr>`).join('')}</table>`:'<p>Aucun compte partenaire.</p>';
- }catch(e){list.innerHTML='<p>'+esc(e.message||'Chargement impossible.')+'</p>';}
-}
-async function createPartnerAccount(ev){ev.preventDefault();try{await apiRequest('/api/admin/partner-accounts',{method:'POST',body:JSON.stringify({ficheId:document.getElementById('partnerAccountFiche').value})});alert('Compte créé. Identifiant : nom du partenaire. Mot de passe initial : nom en MAJUSCULES (changement obligatoire).');await loadPartnerAccounts();}catch(e){alert(e.message||'Création impossible.');}}
-async function resetPartnerAccount(id){if(!confirm('Réinitialiser le mot de passe (nom du partenaire en majuscules) ?'))return;try{await apiRequest('/api/admin/partner-accounts/'+encodeURIComponent(id)+'/reset-password',{method:'POST'});alert('Mot de passe réinitialisé.');await loadPartnerAccounts();}catch(e){alert(e.message);}}
-async function togglePartnerAccount(id){try{await apiRequest('/api/admin/partner-accounts/'+encodeURIComponent(id)+'/toggle',{method:'POST'});await loadPartnerAccounts();}catch(e){alert(e.message);}}
-document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[onclick*="settingsUsersPanel"]'))setTimeout(loadPartnerAccounts,300);});

@@ -15,7 +15,7 @@
   <div class="profile-grid">
    <button class="profile-card profile-admin" type="button" onclick="selectPlatformProfile('admin')"><span class="profile-icon">♛</span><span class="profile-name">Administrateur</span><span class="profile-description">Administration complète, gestion des utilisateurs, paramètres, données et publications.</span><span class="profile-action">Accéder à l’espace administrateur →</span></button>
    <button class="profile-card profile-user" type="button" onclick="selectPlatformProfile('utilisateur')"><span class="profile-icon">▣</span><span class="profile-name">Utilisateur</span><span class="profile-description">Accès aux modules et tâches autorisés par l’administrateur.</span><span class="profile-action">Accéder à l’espace utilisateur →</span></button>
-   <button class="profile-card profile-visitor" type="button" onclick="selectPlatformProfile('partenaire')"><span class="profile-icon">◉</span><span class="profile-name">Partenaire</span><span class="profile-description">Accéder à votre espace personnel : vos activités, financements, contributions et livrables.</span><span class="profile-action">Accéder à mon espace →</span></button>
+   <button class="profile-card profile-visitor" type="button" onclick="selectPlatformProfile('visiteur')"><span class="profile-icon">◉</span><span class="profile-name">Visiteur</span><span class="profile-description">Découvrir la vitrine, les partenaires, les activités, les plans d’action et les réalisations publiées.</span><span class="profile-action">Consulter la vitrine publique →</span></button>
   </div>
   <button class="profile-back" type="button" onclick="backToWelcome()">← Retour à la page d’accueil</button>
  </div>
@@ -81,7 +81,7 @@
     </div>
     <div><p class="home-brand-name">République du Sénégal</p><p class="home-brand-caption">Un Peuple · Un But · Une Foi</p></div>
    </div>
-   <div class="home-header-direction"><p class="home-direction-name">Direction Générale de la Planification et des Politiques Economiques</p><p class="home-direction-acronym">DGPPE</p></div>
+   <div class="home-header-direction" aria-label="Direction Générale de la Planification et des Politiques Economiques"><p class="home-direction-name">Direction Générale de la Planification et des Politiques Economiques</p><p class="home-direction-acronym">DGPPE</p></div>
   </header>
   <div class="home-content">
    <section class="home-welcome-card" aria-labelledby="home-welcome-title">
@@ -302,13 +302,6 @@
   <div class="row" style="margin-bottom:12px"><input id="newAlertStatus" placeholder="Nouveau statut d’alerte" style="flex:1"><button class="btn primary" type="button" onclick="addAlertStatus()">Ajouter</button></div>
   <div id="alertStatusesSettingsList"></div>
  </div>
-<div class="panel" id="partnerAccountsPanel" style="margin-top:18px"><h3>Comptes partenaires</h3>
-<p>Identifiant = nom du partenaire. Mot de passe initial = nom du partenaire en majuscules (changement obligatoire à la première connexion).</p>
-<form class="grid" onsubmit="createPartnerAccount(event)"><div class="field"><label>Fiche partenaire</label><select id="partnerAccountFiche" required></select></div><button class="btn primary" type="submit">Créer le compte partenaire</button></form>
-<div id="partnerAccountsList" style="margin-top:14px"></div></div>
-</section>
-<section id="espacePartenaire" class="view">
- <div class="panel" id="partnerSpace"><h3>Espace partenaire</h3><p>Chargement…</p></div>
 </section>
 <section id="utilisateurs" class="view">
  <div class="panel"><h3>Publier sur la vitrine publique</h3><p>Ne publiez que des informations vérifiées et non confidentielles. Les coordonnées privées et les évaluations internes ne doivent pas être saisies ici.</p>
