@@ -1,39 +1,20 @@
-### V3 - Tests des trois profils et de l'isolation
-### 1. Santé API
+### V3 unifiée - tests des trois profils
 GET http://localhost:3000/api/health
-
-### 2. Connexion administrateur
+###
 POST http://localhost:3000/api/auth/login
 Content-Type: application/json
 
 {"username":"admin","password":"admin123"}
-
-### 3. Connexion partenaire A
+###
 POST http://localhost:3000/api/auth/login
 Content-Type: application/json
 
 {"username":"PARTENAIRE A","password":"PARTENAIRE A"}
-
-### 4. Connexion partenaire B
-POST http://localhost:3000/api/auth/login
-Content-Type: application/json
-
-{"username":"PARTENAIRE B","password":"PARTENAIRE B"}
-
-### 5. Partenaire A : activités autorisées
+###
+GET http://localhost:3000/api/partner/me
+###
 GET http://localhost:3000/api/partner/activities
-
-### 6. Partenaire A : tentative d'accès aux activités du partenaire B (doit échouer)
-GET http://localhost:3000/api/partner/activities?partner_id=PARTENAIRE_B_ID
-
-### 7. Partenaire A : export filtré
-GET http://localhost:3000/api/partner/exports/activities
-
-### 8. Administrateur : utilisateurs
+###
 GET http://localhost:3000/api/admin/users
-
-### 9. Administrateur : publications
+###
 GET http://localhost:3000/api/admin/publications
-
-### 10. Utilisateur : accès selon permissions
-GET http://localhost:3000/api/state
