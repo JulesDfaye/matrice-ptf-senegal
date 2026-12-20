@@ -368,6 +368,7 @@ async function markNotificationRead(id){try{await apiRequest(`/api/collaboration
 let partnerReport=null;
 async function showPartnerSpace(user){
  currentAccess={role:'partenaire',permissions:{}};
+ data.settings={...data.settings,prenom:user?.profile?.firstName||'',nom:user?.profile?.lastName||'',username:user?.username||'Partenaire',poste:'Partenaire'};
  showApplication();
  document.querySelectorAll('.nav button').forEach(b=>{b.hidden=true;});
  document.querySelectorAll('.top .actions .btn').forEach(b=>{b.hidden=true;});
@@ -415,3 +416,28 @@ async function createPartnerAccount(ev){ev.preventDefault();try{await apiRequest
 async function resetPartnerAccount(id){if(!confirm('Réinitialiser le mot de passe (nom du partenaire en majuscules) ?'))return;try{await apiRequest('/api/admin/partner-accounts/'+encodeURIComponent(id)+'/reset-password',{method:'POST'});alert('Mot de passe réinitialisé.');await loadPartnerAccounts();}catch(e){alert(e.message);}}
 async function togglePartnerAccount(id){try{await apiRequest('/api/admin/partner-accounts/'+encodeURIComponent(id)+'/toggle',{method:'POST'});await loadPartnerAccounts();}catch(e){alert(e.message);}}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[onclick*="settingsUsersPanel"]'))setTimeout(loadPartnerAccounts,300);});
+
+// V3 — contexte utilisateur, menu mobile et indicateurs enrichis. Les données restent inchangées.
+function toggleSidebar(){document.getElementById('appRoot')?.classList.toggle('sidebar-open');}
+function updateWorkspaceContext(){
+ const s=data.settings||{};
+ const displayName=[s.prenom,s.nom].filter(Boolean).join(' ')||s.username||'Utilisateur';
+ const welcome=document.getElementById('topWelcome'),identity=document.getElementById('topIdentity'),role=document.getElementById('topRole'),clock=document.getElementById('topDateTime');
+ if(welcome)welcome.textContent='Bonjour,';
+ if(identity)identity.textContent=displayName;
+ if(role)role.textContent=s.poste|| (currentAccess.role==='partenaire'?'Partenaire':'Compte connecté');
+ if(clock)clock.textContent=new Date().toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'});
+ document.body.classList.toggle('partner-mode',currentAccess.role==='partenaire');
+}
+function updateDashboardStatsV3(){
+ const p=data.partners.length,a=data.activites||[],pf=(data.partenairesFiches||[]).length,ii=data.indicateurs||{};
+ const now=new Date();
+ const isLate=x=>String(x.alertes||'').toLowerCase().includes('retard')||String(x.alertes||'').toLowerCase().includes('alerte')||(x.dateFin&&new Date(x.dateFin)<now&&Number(x.execution||0)<100);
+ const active=a.filter(x=>Number(x.execution||0)>0&&Number(x.execution||0)<100&&!isLate(x)).length;
+ const late=a.filter(isLate).length;
+ const avg=a.length?Math.round(a.reduce((sum,x)=>sum+Number(x.execution||0),0)/a.length):0;
+ [['nP',p],['nPF',pf],['nA',a.length],['nI',Object.values(ii).filter(v=>v!==''&&v!==null&&v!==undefined).length],['nT',p+pf+a.length],['nActiveActivities',active],['nLateActivities',late],['nCompletionRate',avg]].forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.textContent=value;});
+ const sp=document.getElementById('setPartnerCount');if(sp)sp.textContent=pf;const sa=document.getElementById('setActivityCount');if(sa)sa.textContent=a.length;const sm=document.getElementById('setMatrixPartnerCount');if(sm)sm.textContent=p;
+}
+setInterval(updateWorkspaceContext,1000);setInterval(updateDashboardStatsV3,1000);setInterval(()=>document.getElementById('appRoot')?.classList.remove('sidebar-open'),5000);
+document.addEventListener('click',e=>{if(e.target.closest('.nav button'))document.getElementById('appRoot')?.classList.remove('sidebar-open');});
