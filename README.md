@@ -93,3 +93,28 @@ Pour une base Neon déjà initialisée, exécuter une seule fois `migrations/neo
 - Exécuter une seule fois `migrations/neon-contact-messages.sql` dans Neon SQL Editor avant le déploiement.
 - Les messages reçus sont consultables par l'administrateur dans **Paramètres → Messages visiteurs**. L'administrateur peut les marquer Nouveau, Lu ou Traité.
 - Cette version stocke les messages dans la boîte de réception de la plateforme. L'envoi d'une notification par email nécessite une configuration complémentaire d'un service de messagerie (SMTP ou fournisseur transactionnel).
+
+
+# VERSION PROFESSIONNELLE V3
+
+La V3 ajoute le rôle `partenaire`, l'isolation stricte des données et la gestion des comptes partenaires.
+
+## Migration à exécuter
+```sql
+migrations/neon-v3-partner-isolation.sql
+```
+
+## Règle de sécurité
+Un partenaire ne doit jamais accéder aux données d'un autre partenaire, même via l'API.
+
+## Routes V3
+- POST /api/auth/login-partner
+- POST /api/auth/change-password
+- POST /api/admin/partner-accounts
+- POST /api/admin/partner-accounts/:id/reset-password
+- POST /api/admin/partner-accounts/:id/toggle
+- GET /api/partner/activities
+- GET /api/partner/financings
+- GET /api/partner/contributions
+- GET /api/partner/deliverables
+- GET /api/partner/indicators

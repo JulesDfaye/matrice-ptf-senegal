@@ -62,7 +62,7 @@ export function createAccessRouter({ getUser }) {
     if (id === String(c.get('accessUser').id)) return c.json({ error: 'Ne modifiez pas votre propre rôle depuis cet écran.' }, 400);
     const body = await c.req.json();
     const role = body.role;
-    if (!['admin','utilisateur'].includes(role)) return c.json({ error: 'Rôle invalide.' }, 400);
+    if (!['admin','utilisateur','partenaire'].includes(role)) return c.json({ error: 'Rôle invalide.' }, 400);
     const permissions = role === 'admin' ? {} : sanitizePermissions(body.permissions);
     const active = body.active === false ? 0 : 1;
     await c.env.DB.prepare(`INSERT INTO user_roles(user_id,role,permissions_json,active,updated_at)

@@ -142,16 +142,3 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.app{display:fle
 
 /* Collaboration V2 */
 .nav .badge{margin-left:5px;padding:2px 6px;font-size:10px;background:#e0f2fe;color:#075985;border-radius:20px}.view .panel form.grid{margin-top:14px}.view .panel textarea{min-height:90px}.view .tablewrap{overflow:auto}.view table{width:100%;border-collapse:collapse}.view th,.view td{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:12px}.view th{background:#f4f7fa}
-
-
-/* En-tête institutionnel : drapeau + République du Sénégal (gauche), DGPPE (droite) */
-.senegal-home .home-site-header{display:flex;align-items:center;justify-content:space-between;gap:24px}
-.senegal-home .home-brand{display:flex;align-items:center;gap:14px}
-.senegal-home .home-brand-mark{width:64px;height:44px;flex:0 0 auto}
-.senegal-home .home-brand-mark svg{width:100%;height:100%;display:block;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
-.senegal-home .home-brand-name{margin:0;font-weight:800;color:#152c20;font-size:1.05rem}
-.senegal-home .home-brand-caption{margin:2px 0 0;color:#53645a;font-size:.75rem}
-.senegal-home .home-header-direction{text-align:right;max-width:460px}
-.senegal-home .home-direction-name{margin:0;font-weight:700;color:#152c20;font-size:.9rem;line-height:1.3}
-.senegal-home .home-direction-acronym{margin:2px 0 0;font-weight:800;color:#087a45;letter-spacing:.12em;font-size:.95rem}
-@media (max-width:700px){.senegal-home .home-site-header{flex-direction:column;align-items:flex-start}.senegal-home .home-header-direction{text-align:left}}
