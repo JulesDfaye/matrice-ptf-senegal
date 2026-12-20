@@ -128,6 +128,9 @@
   <div class="card card-teal"><small>Taux de réalisation</small><div class="num"><span id="nCompletionRate">0</span><em>%</em></div></div>
  </div>
  <div class="panel"><h3>Indicateurs de suivi</h3><div class="chartgrid"><div class="chartbox"><canvas id="typeChart"></canvas></div><div class="chartbox"><canvas id="completionChart"></canvas></div></div></div>
+ <div class="panel dashboard-actions"><div><span class="section-eyebrow">PILOTAGE</span><h3>Actions rapides</h3></div><div class="actions"><button class="btn primary" type="button" onclick="openModuleForm('partenairesForm','partenaires')">Nouveau partenaire</button><button class="btn teal" type="button" onclick="openModuleForm('activitesForm','activites')">Nouvelle activité</button><button class="btn light" type="button" onclick="printOfficialReport()">Générer PDF officiel</button></div></div>
+ <div class="panel"><div class="panel-heading"><div><span class="section-eyebrow">BUSINESS INTELLIGENCE</span><h3>Analyse des interventions</h3></div><span class="period-label">Période : données enregistrées</span></div><div class="chartgrid bi-chart-grid"><div class="chartbox"><canvas id="activityRegionChart"></canvas></div><div class="chartbox"><canvas id="activityAxisChart"></canvas></div><div class="chartbox"><canvas id="fundingChart"></canvas></div><div class="chartbox"><canvas id="performanceChart"></canvas></div></div></div>
+ <div class="panel"><div class="panel-heading"><div><span class="section-eyebrow">CARTOGRAPHIE</span><h3>Interventions par région</h3></div><span class="period-label">14 régions du Sénégal</span></div><p class="panel-note">Les indicateurs ci-dessous sont calculés uniquement à partir des zones renseignées dans les activités et fiches partenaires. Une région sans donnée est signalée explicitement.</p><div id="senegalRegions" class="region-grid"><div class="empty">Chargement des régions…</div></div></div>
  <div class="panel"><h3>État de la plateforme</h3><p>Les données métier sont synchronisées avec la base PostgreSQL Neon lorsque la connexion est active. Les modules collaboratifs (tâches, messagerie, agenda et notifications) sont stockés côté serveur.</p></div>
 </section>
 
@@ -140,6 +143,7 @@
 
 
 <section id="partenaires" class="view">
+ <div class="module-actions"><button class="btn primary" type="button" onclick="openModuleForm('partenairesForm','partenaires')">Nouveau partenaire</button><button class="btn light" type="button" onclick="printOfficialReport()">Imprimer / PDF</button></div>
  <div class="panel" id="settingsPartnersPanel"><h3>Gestion des partenaires</h3>
   <form id="partenairesForm" class="grid">
    <div class="field"><label>Nom du partenaire *</label><input name="nom" required placeholder="Nom du partenaire"></div>
@@ -166,6 +170,7 @@
 </section>
 
 <section id="activites" class="view">
+ <div class="module-actions"><button class="btn primary" type="button" onclick="openModuleForm('activitesForm','activites')">Nouvelle activité</button><button class="btn light" type="button" onclick="printOfficialReport()">Imprimer / PDF</button></div>
  <div class="panel" id="settingsActivitiesPanel"><h3>Gestion des activités</h3>
   <form id="activitesForm" class="grid">
    <div class="field"><label>Structure</label><input name="structure" placeholder="Saisir la structure"></div>
@@ -342,7 +347,7 @@
 <section id="messages" class="view"><div class="panel"><h3>Messagerie interne</h3><form id="messageForm" class="grid" onsubmit="sendInternalMessage(event)"><div class="field"><label>Destinataire — identifiant du compte *</label><input name="recipient_id" required></div><div class="field"><label>Objet *</label><input name="subject" required maxlength="180"></div><div class="field" style="grid-column:1/-1"><label>Message *</label><textarea name="body" required></textarea></div><button class="btn primary" type="submit">Envoyer le message</button></form></div><div class="panel"><h3>Boîte de réception et messages envoyés</h3><div id="messagesList">Chargement…</div></div></section>
 <section id="agenda" class="view"><div class="panel"><h3>Agenda professionnel</h3><form id="eventForm" class="grid" onsubmit="createCalendarEvent(event)"><div class="field"><label>Intitulé *</label><input name="title" required></div><div class="field"><label>Lieu</label><input name="location"></div><div class="field"><label>Date et heure de début *</label><input name="start_at" type="datetime-local" required></div><div class="field"><label>Date et heure de fin *</label><input name="end_at" type="datetime-local" required></div><div class="field" style="grid-column:1/-1"><label>Description</label><textarea name="description"></textarea></div><button class="btn primary" type="submit">Ajouter à l’agenda (administrateur)</button></form></div><div class="panel"><h3>Événements et réunions</h3><div id="eventsList">Chargement…</div></div></section>
 <section id="notifications" class="view"><div class="panel"><h3>Centre de notifications</h3><div id="notificationsList">Chargement…</div></div></section>
-<div class="footerMobile">SDF Technologie — Solution Digital du Futur @2026</div>
+<footer class="institutional-footer"><div><strong>MATRICE PARTENAIRE ET PTF SÉNÉGAL</strong><span>Plateforme de suivi et de coordination des partenaires techniques et financiers.</span><small>© <span id="footerYear"></span> – Tous droits réservés.</small></div><div class="footer-status"><span>Version : MATRICE PTF V4</span><span id="footerSystemStatus">Statut du système : vérification en cours</span><span id="footerDatabaseStatus">Base de données : non vérifiée</span><span>SDF Technologies – Solutions digitales du futur</span></div></footer>
 </main></div>
 
 <div class="modal" id="modal"><div class="modalbox"><h3 id="modalTitle">Modifier</h3><div id="modalBody"></div></div></div>
