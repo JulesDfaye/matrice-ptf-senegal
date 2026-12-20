@@ -451,11 +451,12 @@ function toggleSidebar(){document.getElementById('appRoot')?.classList.toggle('s
 function updateWorkspaceContext(){
  const s=data.settings||{};
  const displayName=[s.prenom,s.nom].filter(Boolean).join(' ')||s.username||'Utilisateur';
- const welcome=document.getElementById('topWelcome'),identity=document.getElementById('topIdentity'),role=document.getElementById('topRole'),clock=document.getElementById('topDateTime');
+ const welcome=document.getElementById('topWelcome'),identity=document.getElementById('topIdentity'),role=document.getElementById('topRole'),clock=document.getElementById('topDateTime'),avatar=document.getElementById('topAvatar');
  if(welcome)welcome.textContent='Bonjour,';
  if(identity)identity.textContent=displayName;
  if(role)role.textContent=s.poste|| (currentAccess.role==='partenaire'?'Partenaire':'Compte connecté');
  if(clock)clock.textContent=new Date().toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+ if(avatar)avatar.textContent=displayName.split(/\s+/).filter(Boolean).slice(0,2).map(v=>v.charAt(0).toUpperCase()).join('')||'U';
  document.body.classList.toggle('partner-mode',currentAccess.role==='partenaire');
 }
 function updateDashboardStatsV3(){
@@ -465,7 +466,16 @@ function updateDashboardStatsV3(){
  const active=a.filter(x=>Number(x.execution||0)>0&&Number(x.execution||0)<100&&!isLate(x)).length;
  const late=a.filter(isLate).length;
  const avg=a.length?Math.round(a.reduce((sum,x)=>sum+Number(x.execution||0),0)/a.length):0;
- [['nP',p],['nPF',pf],['nA',a.length],['nI',Object.values(ii).filter(v=>v!==''&&v!==null&&v!==undefined).length],['nT',p+pf+a.length],['nActiveActivities',active],['nLateActivities',late],['nCompletionRate',avg]].forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.textContent=value;});
+ const category=(name)=> (data.partenairesFiches||[]).filter(x=>normalizeLabel(x.categorie).includes(normalizeLabel(name))).length;
+ const finished=a.filter(x=>Number(x.execution||0)>=100).length;
+ const budgets=a.map(x=>Number(x.budget)).filter(Number.isFinite).filter(v=>v>0);
+ const totalBudget=budgets.reduce((sum,v)=>sum+v,0);
+ const financial=Number(ii.budgetAlloue||0)>0?Math.round(Number(ii.budgetDepense||0)/Number(ii.budgetAlloue)*100):null;
+ [['nP',p],['nPF',pf],['nA',a.length],['nI',Object.values(ii).filter(v=>v!==''&&v!==null&&v!==undefined).length],['nT',p+pf+a.length],['nActiveActivities',active],['nLateActivities',late],['nCompletionRate',avg],['nMultilateral',category('multilat')],['nBilateral',category('bilat')],['nInstitutional',category('institution')],['nOtherPartners',Math.max(0,pf-category('multilat')-category('bilat')-category('institution'))],['nFinishedActivities',finished]].forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.textContent=value;});
+ const fund=document.getElementById('nFundingTotal'),fundContext=document.getElementById('nFundingContext'),financialEl=document.getElementById('nFinancialExecution');
+ if(fund)fund.textContent=totalBudget?totalBudget.toLocaleString('fr-FR')+' FCFA':'—';
+ if(fundContext)fundContext.textContent=totalBudget?'Budgets renseignés dans les activités':'Données non disponibles';
+ if(financialEl)financialEl.textContent=financial===null?'—':financial+' %';
  const sp=document.getElementById('setPartnerCount');if(sp)sp.textContent=pf;const sa=document.getElementById('setActivityCount');if(sa)sa.textContent=a.length;const sm=document.getElementById('setMatrixPartnerCount');if(sm)sm.textContent=p;
 }
 updateWorkspaceContext();updateDashboardStatsV3();setInterval(updateWorkspaceContext,60000);setInterval(updateDashboardStatsV3,60000);setInterval(()=>document.getElementById('appRoot')?.classList.remove('sidebar-open'),5000);
