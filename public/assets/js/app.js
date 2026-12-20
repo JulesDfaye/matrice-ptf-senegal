@@ -83,6 +83,7 @@ function showForcedPasswordScreen(){
 function showApplication(){const auth=document.getElementById('authScreen'),app=document.getElementById('appRoot');if(auth)auth.hidden=true;if(app)app.hidden=false;document.querySelectorAll('.logout-btn').forEach(button=>button.hidden=!apiAuthenticated);if(apiAuthenticated&&currentAccess.role!=='admin'&&!currentAccess.permissions.dashboard_read){const first=[['matrice','matrix_read'],['partenaires','partners_read'],['activites','activities_read'],['indicateurs','indicators_read']].find(([id,key])=>currentAccess.permissions[key]);if(first)showView(first[0]);}}
 function applyRoleUI(user){
  currentAccess={role:user?.role||'utilisateur',permissions:user?.permissions||{}};
+ const shell=document.getElementById('appRoot');if(shell){shell.classList.toggle('user-mode',currentAccess.role==='utilisateur');shell.classList.toggle('partner-mode',currentAccess.role==='partenaire');}
  const admin=currentAccess.role==='admin', p=currentAccess.permissions;
  const rules={tasks:admin||true,messages:admin||true,agenda:admin||true,notifications:admin||true,dashboard:admin||p.dashboard_read,matrice:admin||p.matrix_read,partenaires:admin||p.partners_read,activites:admin||p.activities_read,indicateurs:admin||p.indicators_read,recherche:admin||p.exports,sauvegarde:admin,parametres:admin,utilisateurs:admin};
  document.querySelectorAll('.nav button').forEach(btn=>{const m=btn.getAttribute('onclick')?.match(/showView\('([^']+)'/);if(m&&m[1] in rules)btn.hidden=!rules[m[1]];});
@@ -368,6 +369,7 @@ async function markNotificationRead(id){try{await apiRequest(`/api/collaboration
 let partnerReport=null;
 async function showPartnerSpace(user){
  currentAccess={role:'partenaire',permissions:{}};
+ document.getElementById('appRoot')?.classList.add('partner-mode');document.getElementById('appRoot')?.classList.remove('user-mode');
  data.settings={...data.settings,prenom:user?.profile?.firstName||'',nom:user?.profile?.lastName||'',username:user?.username||'Partenaire',poste:'Partenaire'};
  showApplication();
  document.querySelectorAll('.nav button').forEach(b=>{b.hidden=true;});
