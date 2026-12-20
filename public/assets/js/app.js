@@ -338,9 +338,9 @@ document.getElementById('activitesForm').addEventListener('submit',e=>{e.prevent
  const timeEl=document.getElementById('home-current-time');
  if(!dateEl||!timeEl)return;
  const dateFmt=new Intl.DateTimeFormat('fr-FR',{timeZone:'Africa/Dakar',weekday:'long',day:'numeric',month:'long',year:'numeric'});
- const timeFmt=new Intl.DateTimeFormat('fr-FR',{timeZone:'Africa/Dakar',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+ const timeFmt=new Intl.DateTimeFormat('fr-FR',{timeZone:'Africa/Dakar',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
  function tick(){const now=new Date();const d=dateFmt.format(now);dateEl.textContent=d.charAt(0).toLocaleUpperCase('fr-FR')+d.slice(1);timeEl.textContent=timeFmt.format(now);}
- tick();window.setInterval(tick,1000);
+ tick();window.setInterval(tick,60000);
 })();
 window.addEventListener('load',()=>{if(typeof Chart!=='undefined')drawCharts();});
 // Authentification Cloudflare : protège l'application en production, mode local disponible hors API.
@@ -428,7 +428,7 @@ function updateWorkspaceContext(){
  if(welcome)welcome.textContent='Bonjour,';
  if(identity)identity.textContent=displayName;
  if(role)role.textContent=s.poste|| (currentAccess.role==='partenaire'?'Partenaire':'Compte connecté');
- if(clock)clock.textContent=new Date().toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'});
+ if(clock)clock.textContent=new Date().toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
  document.body.classList.toggle('partner-mode',currentAccess.role==='partenaire');
 }
 function updateDashboardStatsV3(){
@@ -441,7 +441,7 @@ function updateDashboardStatsV3(){
  [['nP',p],['nPF',pf],['nA',a.length],['nI',Object.values(ii).filter(v=>v!==''&&v!==null&&v!==undefined).length],['nT',p+pf+a.length],['nActiveActivities',active],['nLateActivities',late],['nCompletionRate',avg]].forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.textContent=value;});
  const sp=document.getElementById('setPartnerCount');if(sp)sp.textContent=pf;const sa=document.getElementById('setActivityCount');if(sa)sa.textContent=a.length;const sm=document.getElementById('setMatrixPartnerCount');if(sm)sm.textContent=p;
 }
-setInterval(updateWorkspaceContext,1000);setInterval(updateDashboardStatsV3,1000);setInterval(()=>document.getElementById('appRoot')?.classList.remove('sidebar-open'),5000);
+updateWorkspaceContext();updateDashboardStatsV3();setInterval(updateWorkspaceContext,60000);setInterval(updateDashboardStatsV3,60000);setInterval(()=>document.getElementById('appRoot')?.classList.remove('sidebar-open'),5000);
 document.addEventListener('click',e=>{if(e.target.closest('.nav button'))document.getElementById('appRoot')?.classList.remove('sidebar-open');});
 
 // V3 - espace partenaire prive, construit uniquement a partir des donnees autorisees par l'API partenaire.
