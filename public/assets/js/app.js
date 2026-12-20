@@ -367,7 +367,7 @@ async function markNotificationRead(id){try{await apiRequest(`/api/collaboration
 
 // ================= V3 : ESPACE PARTENAIRE =================
 let partnerReport=null;
-async function showPartnerSpace(user){
+async function legacyShowPartnerSpace(user){
  currentAccess={role:'partenaire',permissions:{}};
  document.getElementById('appRoot')?.classList.add('partner-mode');document.getElementById('appRoot')?.classList.remove('user-mode');
  data.settings={...data.settings,prenom:user?.profile?.firstName||'',nom:user?.profile?.lastName||'',username:user?.username||'Partenaire',poste:'Partenaire'};
@@ -380,7 +380,7 @@ async function showPartnerSpace(user){
  catch(e){host.innerHTML='<h3>Espace partenaire</h3><p>'+esc(e.message||'Données indisponibles.')+'</p>';}
 }
 function fmtFcfa(n){return Number(n||0).toLocaleString('fr-FR')+' FCFA';}
-function renderPartnerSpace(host,r){
+function legacyRenderPartnerSpace(host,r){
  const f=r.fiches||[],a=r.activites||[];
  const total=f.reduce((s,x)=>s+Number(x.montant||0),0);
  host.innerHTML=`<h3>Espace partenaire — ${esc(r.partner.nom)}</h3>
@@ -443,3 +443,60 @@ function updateDashboardStatsV3(){
 }
 setInterval(updateWorkspaceContext,1000);setInterval(updateDashboardStatsV3,1000);setInterval(()=>document.getElementById('appRoot')?.classList.remove('sidebar-open'),5000);
 document.addEventListener('click',e=>{if(e.target.closest('.nav button'))document.getElementById('appRoot')?.classList.remove('sidebar-open');});
+
+// V3 - espace partenaire prive, construit uniquement a partir des donnees autorisees par l'API partenaire.
+function partnerMetric(value,label,kind='green'){
+ return `<article class="partner-metric ${kind}"><span class="metric-label">${label}</span><strong>${value}</strong><span class="metric-mark" aria-hidden="true"></span></article>`;
+}
+function partnerDate(value){
+ if(!value)return 'Date non renseignee';
+ const d=new Date(value);return Number.isNaN(d.getTime())?String(value):d.toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'});
+}
+function partnerStatus(x){
+ const execution=Number(x.execution||0),end=x.dateFin?new Date(x.dateFin):null;
+ if(execution>=100)return ['Terminee','success'];
+ if(end&&!Number.isNaN(end.getTime())&&end<new Date())return ['En retard','danger'];
+ if(execution>0)return ['En cours','warning'];
+ return ['A venir','neutral'];
+}
+function showPartnerSection(section,button){
+ document.querySelectorAll('#partnerNav button').forEach(b=>b.classList.remove('active'));
+ showView('espacePartenaire');
+ if(button)button.classList.add('active');
+ document.querySelectorAll('[data-partner-section]').forEach(el=>{el.hidden=el.dataset.partnerSection!==section;});
+ const labels={overview:'Mon tableau de bord',activities:'Mes activites',contributions:'Mes contributions',funding:'Mes financements',deliverables:'Mes livrables',indicators:'Mes indicateurs'};
+ const title=document.getElementById('title');if(title)title.textContent=labels[section]||'Espace partenaire';
+}
+async function showPartnerSpace(user){
+ currentAccess={role:'partenaire',permissions:{}};
+ const app=document.getElementById('appRoot');app?.classList.add('partner-mode');app?.classList.remove('user-mode');
+ data.settings={...data.settings,prenom:user?.profile?.firstName||'',nom:user?.profile?.lastName||'',username:user?.username||'Partenaire',poste:'Partenaire'};
+ showApplication();document.querySelectorAll('.nav:not(#partnerNav) button').forEach(b=>{b.hidden=true;});
+ const partnerNav=document.getElementById('partnerNav');if(partnerNav){partnerNav.hidden=false;partnerNav.querySelectorAll('button').forEach(b=>b.hidden=false);}
+ document.querySelectorAll('.top .actions .btn').forEach(b=>{b.hidden=true;});showView('espacePartenaire');
+ const host=document.getElementById('partnerSpace');
+ try{partnerReport=await apiRequest('/api/partner/data');renderPartnerSpace(host,partnerReport);showPartnerSection('overview',document.querySelector('#partnerNav button'));}
+ catch(e){host.innerHTML=`<div class="partner-empty"><strong>Espace partenaire indisponible</strong><p>${esc(e.message||'Les donnees ne sont pas disponibles.')}</p></div>`;}
+}
+function renderPartnerSpace(host,r){
+ const fiches=r.fiches||[],activities=r.activites||[],now=new Date();
+ const status=x=>partnerStatus(x),active=activities.filter(x=>status(x)[1]==='warning').length,completed=activities.filter(x=>status(x)[1]==='success').length;
+ const late=activities.filter(x=>status(x)[1]==='danger'),funding=fiches.reduce((sum,x)=>sum+Number(x.montant||0),0);
+ const rate=activities.length?Math.round(activities.reduce((sum,x)=>sum+Math.min(100,Math.max(0,Number(x.execution||0))),0)/activities.length):0;
+ const expected=fiches.filter(x=>x.typeLivrable).length+activities.filter(x=>x.livrables).length;
+ const delivered=activities.filter(x=>Number(x.execution||0)>=100).length;
+ const upcoming=[...activities,...fiches].filter(x=>x.dateFin&&new Date(x.dateFin)>=now).sort((a,b)=>new Date(a.dateFin)-new Date(b.dateFin)).slice(0,5);
+ const recent=[...activities].sort((a,b)=>new Date(b.dateDebut||0)-new Date(a.dateDebut||0)).slice(0,5);
+ host.innerHTML=`
+ <div class="partner-hero"><div><span class="section-eyebrow">ESPACE PRIVE PARTENAIRE</span><h2>Bonjour, ${esc(r.partner?.nom||'Partenaire')}</h2><p>Suivez vos activites, contributions, financements et livrables depuis un espace centralise.</p></div><button class="btn teal" onclick="exportPartnerReportPDF()">Exporter mon rapport</button></div>
+ <div class="partner-metrics">${partnerMetric(activities.length,'Mes activites')}${partnerMetric(active,'Activites en cours','blue')}${partnerMetric(completed,'Activites terminees','gold')}${partnerMetric(late.length,'Activites en retard','red')}${partnerMetric(fiches.length,'Mes contributions','purple')}${partnerMetric(fmtFcfa(funding),'Financements engages','teal')}${partnerMetric(expected,'Livrables attendus','orange')}${partnerMetric(delivered,'Livrables realises','success')}${partnerMetric(rate+' %','Taux de realisation','green')}</div>
+ <div class="partner-grid"><section class="partner-card partner-progress" data-partner-section="overview"><div class="panel-heading"><div><span class="section-eyebrow">PILOTAGE</span><h3>Suivi des activites</h3></div><strong>${rate}%</strong></div><div class="progress-track"><span style="width:${rate}%"></span></div><div class="partner-legend"><span><i class="dot green"></i>Terminees ${completed}</span><span><i class="dot blue"></i>En cours ${active}</span><span><i class="dot red"></i>En retard ${late.length}</span></div></section>
+ <section class="partner-card" data-partner-section="overview"><div class="panel-heading"><div><span class="section-eyebrow">PROCHAINES ECHEANCES</span><h3>A ne pas manquer</h3></div></div><div class="deadline-list">${upcoming.map(x=>`<div class="deadline-item"><span class="deadline-date">${partnerDate(x.dateFin)}</span><div><strong>${esc(x.nom||x.typeLivrable||'Livrable')}</strong><small>${esc(x.livrables||x.typeLivrable||'Echeance partenaire')}</small></div></div>`).join('')||'<div class="partner-empty">Aucune echeance a venir.</div>'}</div></section></div>
+ <section class="partner-card partner-section-panel" data-partner-section="overview"><div class="panel-heading"><div><span class="section-eyebrow">ACTIVITE RECENTE</span><h3>Historique des dernieres activites</h3></div></div>${recent.length?`<div class="partner-activity-list">${recent.map(x=>{const s=status(x);return `<div class="activity-row"><span class="activity-icon">◉</span><div><strong>${esc(x.nom||'Activite')}</strong><small>${esc(x.axe||'Axe non renseigne')} · ${partnerDate(x.dateDebut)}</small></div><span class="status-pill ${s[1]}">${s[0]}</span></div>`}).join('')}</div>`:'<div class="partner-empty">Aucune activite recente.</div>'}</section>
+ <section class="partner-card partner-section-panel" data-partner-section="activities" hidden><div class="panel-heading"><div><span class="section-eyebrow">MES ACTIVITES</span><h3>Suivi detaille</h3></div><span class="table-note">${activities.length} activite(s)</span></div><div class="responsive-table"><table class="partner-table"><thead><tr><th>Activite</th><th>Axe</th><th>Execution</th><th>Statut</th><th>Echeance</th></tr></thead><tbody>${activities.map(x=>{const s=status(x),pct=Math.min(100,Math.max(0,Number(x.execution||0)));return `<tr><td><strong>${esc(x.nom)}</strong><small>${esc(x.objectifs||'')}</small></td><td>${esc(x.axe||'—')}</td><td><div class="mini-progress"><span style="width:${pct}%"></span></div>${pct}%</td><td><span class="status-pill ${s[1]}">${s[0]}</span></td><td>${partnerDate(x.dateFin)}</td></tr>`}).join('')||'<tr><td colspan="5">Aucune activite disponible.</td></tr>'}</tbody></table></div></section>
+ <section class="partner-card partner-section-panel" data-partner-section="contributions" hidden><div class="panel-heading"><div><span class="section-eyebrow">MES CONTRIBUTIONS</span><h3>Contributions enregistrees</h3></div></div><div class="responsive-table"><table class="partner-table"><thead><tr><th>Type</th><th>Financement</th><th>Montant</th><th>Livrable</th><th>Periode</th></tr></thead><tbody>${fiches.map(x=>`<tr><td>${esc(x.typeContribution||'—')}</td><td>${esc(x.financement||'—')}</td><td><strong>${esc(fmtFcfa(x.montant))}</strong></td><td>${esc(x.typeLivrable||'—')}</td><td>${partnerDate(x.dateDebut)} → ${partnerDate(x.dateFin)}</td></tr>`).join('')||'<tr><td colspan="5">Aucune contribution disponible.</td></tr>'}</tbody></table></div></section>
+ <section class="partner-card partner-section-panel" data-partner-section="funding" hidden><div class="panel-heading"><div><span class="section-eyebrow">MES FINANCEMENTS</span><h3>Suivi financier</h3></div><strong class="total-highlight">${esc(fmtFcfa(funding))}</strong></div><div class="funding-summary"><div><span>Financements engages</span><strong>${esc(fmtFcfa(funding))}</strong></div><div><span>Contributions actives</span><strong>${fiches.length}</strong></div></div></section>
+ <section class="partner-card partner-section-panel" data-partner-section="deliverables" hidden><div class="panel-heading"><div><span class="section-eyebrow">MES LIVRABLES</span><h3>Attendus et realises</h3></div></div><div class="deliverable-summary"><div><strong>${expected}</strong><span>Attendus</span></div><div><strong>${delivered}</strong><span>Realises</span></div><div><strong>${Math.max(0,expected-delivered)}</strong><span>A suivre</span></div></div></section>
+ <section class="partner-card partner-section-panel" data-partner-section="indicators" hidden><div class="panel-heading"><div><span class="section-eyebrow">MES INDICATEURS</span><h3>Indicateurs de performance</h3></div></div><div class="indicator-bars"><div><span>Taux de realisation</span><b>${rate}%</b><div class="progress-track"><span style="width:${rate}%"></span></div></div><div><span>Activites terminees</span><b>${completed}/${activities.length||0}</b><div class="progress-track"><span style="width:${activities.length?Math.round(completed/activities.length*100):0}%"></span></div></div></div></section>
+ <section class="partner-card partner-alerts"><div class="panel-heading"><div><span class="section-eyebrow">VIGILANCE</span><h3>Alertes sur les retards</h3></div></div>${late.length?late.map(x=>`<div class="alert-row"><span>!</span><div><strong>${esc(x.nom)}</strong><small>Echeance depassee le ${partnerDate(x.dateFin)}</small></div></div>`).join(''):'<div class="partner-empty success-text">Aucun retard detecte.</div>'}</section>`;
+}
