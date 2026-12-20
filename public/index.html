@@ -52,13 +52,16 @@
 <aside class="sidebar">
  <div class="brand"><div class="brand-mark">DGPPE</div><div><h1>MATRICE PARTENAIRE<br>ET PTF SÉNÉGAL</h1><p>Gestion • Suivi • Analyse • Données</p></div></div>
  <nav class="nav">
+  <div class="nav-section-label">PILOTAGE</div>
   <button class="active" onclick="showView('dashboard',this)"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Tableau de bord</button>
   <button onclick="showView('matrice',this)"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>Matrice</button>
   <button onclick="showView('partenaires',this)"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Partenaires</button>
   <button onclick="showView('activites',this)"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>Activités</button>
+  <div class="nav-section-label">ANALYSE</div>
   <button onclick="showView('indicateurs',this)"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17M8 16v-4M12 16V8M16 16v-6M20 16v-9"/></svg>Indicateurs</button>
   <button onclick="showView('dashboard',this);document.getElementById('senegalRegions')?.scrollIntoView({behavior:'smooth'})"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>Cartographie</button>
   <button onclick="showView('sauvegarde',this)"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12l4 4v12H4zM8 4v6h8V4M8 20v-5h8v5"/></svg>Rapports</button>
+  <div class="nav-section-label">SYSTÈME</div>
   <button onclick="showView('parametres',this)"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4"/></svg>Paramètres</button>
   <button id="adminUsersNav" onclick="showView('utilisateurs',this)" hidden><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Publications publiques</button>
  </nav>
