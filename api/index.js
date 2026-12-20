@@ -115,10 +115,60 @@ async function ensurePartnerAuthSchema(db) {
   await partnerAuthSchemaReady;
 }
 
+let collaborationSchemaReady;
+async function ensureCollaborationSchema(db) {
+  if (!collaborationSchemaReady) {
+    collaborationSchemaReady = (async () => {
+      await db.prepare(`CREATE TABLE IF NOT EXISTS tasks (
+        id BIGSERIAL PRIMARY KEY, title VARCHAR(180) NOT NULL, description TEXT NOT NULL DEFAULT '',
+        assigned_to VARCHAR(100) REFERENCES users(id) ON DELETE SET NULL,
+        created_by VARCHAR(100) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        activity_ref VARCHAR(180) NOT NULL DEFAULT '', priority VARCHAR(20) NOT NULL DEFAULT 'normale',
+        status VARCHAR(24) NOT NULL DEFAULT 'a_faire',
+        start_date DATE, due_date DATE, submitted_at TIMESTAMPTZ, validated_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )`).run();
+      await db.prepare('CREATE INDEX IF NOT EXISTS tasks_assigned_status_idx ON tasks(assigned_to,status)').run();
+      await db.prepare('CREATE INDEX IF NOT EXISTS tasks_created_by_idx ON tasks(created_by)').run();
+      await db.prepare(`CREATE TABLE IF NOT EXISTS task_comments (
+        id BIGSERIAL PRIMARY KEY, task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+        user_id VARCHAR(100) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        comment TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )`).run();
+      await db.prepare(`CREATE TABLE IF NOT EXISTS internal_messages (
+        id BIGSERIAL PRIMARY KEY, sender_id VARCHAR(100) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        recipient_id VARCHAR(100) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        subject VARCHAR(180) NOT NULL, body TEXT NOT NULL, read_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )`).run();
+      await db.prepare('CREATE INDEX IF NOT EXISTS internal_messages_recipient_idx ON internal_messages(recipient_id,read_at)').run();
+      await db.prepare(`CREATE TABLE IF NOT EXISTS calendar_events (
+        id BIGSERIAL PRIMARY KEY, title VARCHAR(180) NOT NULL, description TEXT NOT NULL DEFAULT '',
+        start_at TIMESTAMPTZ NOT NULL, end_at TIMESTAMPTZ NOT NULL, location VARCHAR(250) NOT NULL DEFAULT '',
+        created_by VARCHAR(100) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        owner_id VARCHAR(100) REFERENCES users(id) ON DELETE CASCADE,
+        visibility VARCHAR(20) NOT NULL DEFAULT 'all', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )`).run();
+      await db.prepare(`CREATE TABLE IF NOT EXISTS notifications (
+        id BIGSERIAL PRIMARY KEY, user_id VARCHAR(100) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        type VARCHAR(40) NOT NULL, title VARCHAR(180) NOT NULL, body TEXT NOT NULL DEFAULT '',
+        link VARCHAR(120) NOT NULL DEFAULT '', read_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )`).run();
+      await db.prepare('CREATE INDEX IF NOT EXISTS notifications_user_read_idx ON notifications(user_id,read_at,created_at DESC)').run();
+    })().catch((error) => {
+      collaborationSchemaReady = null;
+      throw error;
+    });
+  }
+  await collaborationSchemaReady;
+}
+
 async function requireAuth(c, next) {
   const token = readCookie(c.req.raw, cookieName(c.req.raw));
   if (!token) return jsonError(c, 'Authentification requise.', 401);
   await ensurePartnerAuthSchema(c.env.DB);
+  await ensureCollaborationSchema(c.env.DB);
   const tokenHash = await sha256Hex(token);
   const row = await c.env.DB.prepare(`
     SELECT u.id, u.username, u.first_name, u.last_name, u.ministry, u.department, u.position, u.phone, u.email, u.must_change_password,
@@ -179,6 +229,7 @@ app.get('/api/health', (c) => c.json({ ok: true, service: 'matrice-ptf-senegal-a
 
 app.post('/api/auth/login', async (c) => {
   await ensurePartnerAuthSchema(c.env.DB);
+  await ensureCollaborationSchema(c.env.DB);
   let body;
   try { body = await c.req.json(); } catch { return jsonError(c, 'Corps JSON invalide.'); }
   const username = String(body.username || '').trim();
