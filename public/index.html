@@ -54,7 +54,6 @@
  <nav class="nav">
   <button class="active" onclick="showView('dashboard',this)">▦ &nbsp; Tableau de bord</button>
   <button onclick="showView('matrice',this)">▤ &nbsp; Matrice</button><button onclick="showView('partenaires',this)">◉ &nbsp; Partenaires</button><button onclick="showView('activites',this)">◉ &nbsp; Activités</button><button onclick="showView('indicateurs',this)">◈ &nbsp; Indicateurs</button>
-  <button data-menu-id="tasks" onclick="showView('tasks',this)">☑ &nbsp; Tâches</button><button data-menu-id="messages" onclick="showView('messages',this)">✉ &nbsp; Messagerie <span id="messageBadge" class="badge" hidden>0</span></button><button data-menu-id="agenda" onclick="showView('agenda',this)">▦ &nbsp; Calendrier</button><button data-menu-id="notifications" onclick="showView('notifications',this)">♢ &nbsp; Notifications <span id="notificationBadge" class="badge" hidden>0</span></button>
   <button onclick="showView('recherche',this)">⌕ &nbsp; Recherche globale</button>
   <button onclick="showView('sauvegarde',this)">↕ &nbsp; Sauvegarde / restauration</button>
   <button onclick="showView('parametres',this)">⚙ &nbsp; Mon profil & paramètres</button>
@@ -67,15 +66,13 @@
   <button onclick="showPartnerSection('funding',this)">▣ &nbsp; Mes financements</button>
   <button onclick="showPartnerSection('deliverables',this)">✓ &nbsp; Mes livrables</button>
   <button onclick="showPartnerSection('indicators',this)">◈ &nbsp; Mes indicateurs</button>
-  <button onclick="showView('messages',this)">✉ &nbsp; Messagerie</button>
-  <button onclick="showView('agenda',this)">□ &nbsp; Calendrier</button>
   <button onclick="showView('parametres',this)">⚙ &nbsp; Mon profil</button>
  </nav>
  <div class="sidebarBottom"><div class="copyright">SDF Technologie</div>Solution Digital du Futur @2026</div>
 </aside>
 
 <main class="main home-active">
-<div class="workspace-context"><button class="sidebar-toggle" type="button" onclick="toggleSidebar()" aria-label="Ouvrir le menu">☰</button><div><span class="top-kicker">ESPACE DE TRAVAIL</span><strong id="topWelcome">Bienvenue</strong><span id="topIdentity">Utilisateur</span><small id="topRole">Compte connecté</small></div><span id="topDateTime" class="top-datetime"></span><button class="top-icon" type="button" aria-label="Notifications" onclick="showView('notifications')">♢</button><button class="top-logout logout-btn" type="button" onclick="logoutUser()">Déconnexion</button></div>
+<div class="workspace-context"><button class="sidebar-toggle" type="button" onclick="toggleSidebar()" aria-label="Ouvrir le menu">☰</button><div><span class="top-kicker">ESPACE DE TRAVAIL</span><strong id="topWelcome">Bienvenue</strong><span id="topIdentity">Utilisateur</span><small id="topRole">Compte connecté</small></div><span id="topDateTime" class="top-datetime"></span><button class="top-logout logout-btn" type="button" onclick="logoutUser()">Déconnexion</button></div>
 <div class="top"><h2 id="title">Tableau de bord</h2><div class="actions"><span id="cloudSyncStatus" class="cloud-sync-status">Connexion locale</span>
  <button class="btn light" onclick="exportExcel()">Exporter Excel</button><button class="btn teal" onclick="window.print()">Imprimer</button>
 </div></div>
