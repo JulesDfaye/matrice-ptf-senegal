@@ -156,3 +156,10 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.app{display:fle
 @media (max-width:700px){.senegal-home .home-site-header{flex-direction:column;align-items:flex-start}.senegal-home .home-header-direction{text-align:left}}
 .partner-kpis{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}.partner-kpis div{background:#f4f8f5;border-radius:12px;padding:12px 18px;min-width:130px}.partner-kpis b{display:block;font-size:1.4rem}
 .partner-table{width:100%;border-collapse:collapse;margin:8px 0 18px}.partner-table th,.partner-table td{border-bottom:1px solid #e3e8e5;padding:6px 8px;text-align:left;font-size:13px}
+
+/* Connexion administrateur séparée des espaces Utilisateur et Partenaire. */
+.profile-shell{position:relative}
+.profile-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-width:720px;margin-left:auto;margin-right:auto}
+.profile-admin-login{position:absolute;top:0;right:0;border:1px solid #c7d2fe;border-radius:999px;background:#eef2ff;color:#3730a3;padding:10px 18px;font-size:13px;font-weight:850;box-shadow:0 8px 22px #3730a314;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease,background .2s ease}
+.profile-admin-login:hover,.profile-admin-login:focus-visible{transform:translateY(-2px);background:#e0e7ff;box-shadow:0 12px 26px #3730a322;outline:none}
+@media(max-width:800px){.profile-grid{grid-template-columns:1fr;max-width:520px}.profile-admin-login{position:static;display:block;margin:0 0 18px auto}}
