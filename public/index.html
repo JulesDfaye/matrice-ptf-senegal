@@ -176,7 +176,7 @@
    <div class="row" style="grid-column:1/-1"><button class="btn primary" id="partenairesSubmit">Enregistrer le partenaire</button><button type="button" class="btn light" onclick="resetPartenaireForm()">Annuler</button></div>
   </form>
  </div>
- <div class="panel"><div class="toolbar"><h3>Partenaires enregistrés</h3><div class="search"><input id="partenaireSearch" oninput="renderPartenairesFiches()" placeholder="Rechercher un partenaire, pays, secteur..."></div></div><div id="partenaireTable"></div></div>
+ <div class="panel"><div class="toolbar"><h3>Partenaires enregistrés</h3><div class="search"><input id="partenaireSearch" oninput="renderPartenairesFiches()" placeholder="Rechercher un partenaire, pays, secteur..."></div><select id="partenaireCategoryFilter" onchange="renderPartenairesFiches()" aria-label="Filtrer par catégorie"><option value="">Toutes les catégories</option></select><select id="partenaireRegionFilter" onchange="renderPartenairesFiches()" aria-label="Filtrer par région"><option value="">Toutes les régions</option></select></div><div id="partenaireTable"></div></div>
  <div class="panel" id="partenaireSummary"></div>
 </section>
 
@@ -216,7 +216,7 @@
    <div class="row" style="grid-column:1/-1"><button class="btn primary" id="activitesSubmit">Enregistrer l’activité</button><button type="button" class="btn light" onclick="resetActivite()">Annuler</button></div>
   </form>
  </div>
- <div class="panel"><div class="toolbar"><h3>Activités enregistrées</h3><div class="search"><input id="activiteSearch" oninput="renderActivites()" placeholder="Rechercher une activité, un partenaire, un axe..."></div></div><div id="activiteTable"></div></div>
+ <div class="panel"><div class="toolbar"><h3>Activités enregistrées</h3><div class="search"><input id="activiteSearch" oninput="renderActivites()" placeholder="Rechercher une activité, un partenaire, un axe..."></div><select id="activiteRegionFilter" onchange="renderActivites()" aria-label="Filtrer les activités par région"><option value="">Toutes les régions</option></select><select id="activiteStatusFilter" onchange="renderActivites()" aria-label="Filtrer les activités par statut"><option value="">Tous les statuts</option><option value="active">En cours</option><option value="finished">Terminées</option><option value="late">En retard</option></select></div><div id="activiteTable"></div></div>
  <div class="panel" id="activiteSummary"></div>
 </section>
 
