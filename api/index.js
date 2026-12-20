@@ -94,9 +94,31 @@ async function writeAudit(db, userId, action, ipHash, details = {}) {
     .bind(userId || null, action, ipHash || null, JSON.stringify(details)).run();
 }
 
+// Les anciennes bases Neon peuvent précéder les migrations V3. Cette vérification
+// rend les colonnes nécessaires à l'authentification partenaire disponibles sans
+// modifier les données existantes. Elle est mémorisée pendant la durée de
+// l'instance afin de ne pas exécuter le DDL à chaque requête.
+let partnerAuthSchemaReady;
+async function ensurePartnerAuthSchema(db) {
+  if (!partnerAuthSchemaReady) {
+    partnerAuthSchemaReady = (async () => {
+      await db.prepare('ALTER TABLE users ADD COLUMN IF NOT EXISTS partner_id TEXT').run();
+      await db.prepare('ALTER TABLE users ADD COLUMN IF NOT EXISTS partner_name TEXT').run();
+      await db.prepare('ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE').run();
+      await db.prepare('ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMP').run();
+      await db.prepare('ALTER TABLE users ADD COLUMN IF NOT EXISTS last_password_change_at TIMESTAMP').run();
+    })().catch((error) => {
+      partnerAuthSchemaReady = null;
+      throw error;
+    });
+  }
+  await partnerAuthSchemaReady;
+}
+
 async function requireAuth(c, next) {
   const token = readCookie(c.req.raw, cookieName(c.req.raw));
   if (!token) return jsonError(c, 'Authentification requise.', 401);
+  await ensurePartnerAuthSchema(c.env.DB);
   const tokenHash = await sha256Hex(token);
   const row = await c.env.DB.prepare(`
     SELECT u.id, u.username, u.first_name, u.last_name, u.ministry, u.department, u.position, u.phone, u.email, u.must_change_password,
@@ -156,6 +178,7 @@ async function checkCollectionAccess(c, collection, mode='read') {
 app.get('/api/health', (c) => c.json({ ok: true, service: 'matrice-ptf-senegal-api', timestamp: new Date().toISOString() }));
 
 app.post('/api/auth/login', async (c) => {
+  await ensurePartnerAuthSchema(c.env.DB);
   let body;
   try { body = await c.req.json(); } catch { return jsonError(c, 'Corps JSON invalide.'); }
   const username = String(body.username || '').trim();
