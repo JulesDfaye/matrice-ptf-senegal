@@ -1,4 +1,4 @@
-# MATRICE PTF SÉNÉGAL V4 — guide de livraison
+# MATRICE ET PARTENAIRE V4 — guide de livraison
 
 ## Contenu de la modernisation
 

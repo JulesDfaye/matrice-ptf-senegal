@@ -1,4 +1,4 @@
-# MATRICE PARTENAIRE ET PTF SÉNÉGAL — Version professionnelle V2
+# MATRICE ET PARTENAIRE — Version professionnelle V2
 
 Application web basée sur Vercel Functions + Hono + Neon PostgreSQL, avec interface HTML/CSS/JavaScript.
 

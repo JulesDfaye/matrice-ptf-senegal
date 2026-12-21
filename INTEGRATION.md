@@ -1,4 +1,4 @@
-# Ajout des 3 profils et de la vitrine à MATRICE PTF Sénégal
+# Ajout des 3 profils et de la vitrine à MATRICE ET PARTENAIRE
 
 Ce paquet est un **module d'intégration** pour la version Cloudflare Workers + Hono + D1 décrite dans le README du projet. Il ne remplace pas l'application existante.
 

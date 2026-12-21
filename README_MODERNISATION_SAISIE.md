@@ -1,4 +1,4 @@
-# Modernisation des modules de saisie – MATRICE PTF Sénégal
+# Modernisation des modules de saisie – MATRICE ET PARTENAIRE
 
 ## Modules concernés
 - Partenaires : fiche organisée en identification, intervention, conventions/contributions et coordonnées.

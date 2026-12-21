@@ -1,4 +1,4 @@
-# MATRICE PARTENAIRE ET PTF SÉNÉGAL — Vercel + Neon
+# MATRICE ET PARTENAIRE — Vercel + Neon
 
 Version adaptée à **Vercel** avec API Hono (Vercel Functions) et base PostgreSQL **Neon**. L'interface d'origine est conservée : accueil Sénégal, choix des profils, tableau de bord, matrice, partenaires, activités, indicateurs, paramètres, gestion des utilisateurs et vitrine publique.
 

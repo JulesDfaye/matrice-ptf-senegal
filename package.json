@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Plateforme MATRICE PARTENAIRE ET PTF SÉNÉGAL — Vercel, Hono et Neon PostgreSQL",
+  "description": "Plateforme MATRICE ET PARTENAIRE — Vercel, Hono et Neon PostgreSQL",
   "scripts": {
     "dev": "vercel dev",
     "check": "node --check api/index.js && node --check \"api/[...route].js\" && node --check lib/db.js && node --check public/assets/js/app.js",
