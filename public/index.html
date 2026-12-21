@@ -138,30 +138,37 @@
 </section>
 
 <section id="matrice" class="view">
- <div class="panel"><h3>LISTE DES PARTENAIRES</h3>
+ <div class="module-hero"><div><span class="section-eyebrow">RÉFÉRENTIEL & ANALYSE</span><h2>Matrice des partenaires</h2><p>Évaluez de façon homogène l’intérêt, l’influence et la contribution de chaque partenaire sur les priorités stratégiques.</p></div><div class="module-hero-mark" aria-hidden="true">▦</div></div>
+ <div class="panel"><div class="panel-heading"><div><span class="section-eyebrow">ÉTAPE 1 · PARTENAIRE</span><h3>Sélection du partenaire</h3><p class="panel-note">Ajoutez un partenaire au référentiel ou sélectionnez une fiche existante pour compléter sa matrice.</p></div></div>
   <div class="partnerbar"><div class="field"><label>Partenaire</label><input id="partnerName" placeholder="Nom du partenaire"></div><div class="field"><label>Type</label><select id="partnerType" onchange="toggleCustomType()"><option>Public</option><option>Privé</option><option>ONG</option><option>Forum Civil</option><option value="__custom__">+ Ajouter un autre type</option></select></div><div class="field" id="customTypeWrap" style="display:none"><label>Nouveau type</label><input id="customType" placeholder="Saisir un nouveau type"></div><button class="btn primary" onclick="addPartner()">Enregistrer le partenaire</button><div class="field"><label>Partenaire enregistré</label><select id="partnerSelect" onchange="renderMatrix()"><option value="">-- Sélectionner un partenaire --</option></select></div><button class="btn danger" onclick="deletePartner()">Supprimer</button></div>
  </div>
- <div class="panel" id="matrixPanel"><div class="empty">Sélectionnez un partenaire.</div></div>
+ <div class="panel matrix-workspace" id="matrixPanel"><div class="empty">Sélectionnez un partenaire pour afficher les rubriques de la matrice.</div></div>
 </section>
 
 
 <section id="partenaires" class="view">
+ <div class="module-hero"><div><span class="section-eyebrow">RÉPERTOIRE INSTITUTIONNEL</span><h2>Gestion des partenaires</h2><p>Centralisez les informations institutionnelles, les conventions, les domaines d’intervention et les contributions des partenaires.</p></div><div class="module-hero-mark" aria-hidden="true">♧</div></div>
  <div class="module-actions"><button class="btn primary" type="button" onclick="openModuleForm('partenairesForm','partenaires')">Nouveau partenaire</button><button class="btn light" type="button" onclick="printOfficialReport()">Imprimer / PDF</button></div>
- <div class="panel" id="settingsPartnersPanel"><h3>Gestion des partenaires</h3>
-  <form id="partenairesForm" class="grid">
+ <div class="panel module-form-panel" id="settingsPartnersPanel"><div class="panel-heading"><div><span class="section-eyebrow">FICHE PARTENAIRE</span><h3>Informations du partenaire</h3><p class="panel-note">Les champs marqués d’un astérisque sont obligatoires. Renseignez les informations disponibles ; vous pourrez compléter la fiche ultérieurement.</p></div><span class="form-step">01 · IDENTIFICATION</span></div>
+  <form id="partenairesForm" class="grid module-data-form">
+   <div class="form-section-title"><span>01</span><div><strong>Identification</strong><small>Identité et rattachement institutionnel</small></div></div>
    <div class="field"><label>Nom du partenaire *</label><input name="nom" required placeholder="Nom du partenaire"></div>
    <div class="field"><label>Catégorie de partenaire *</label><select id="pfCategorie" name="categorie" required><option value="">-- Choisir une catégorie --</option><option>Institutionnelle</option><option>Multilatéral</option><option>Bilatéral</option><option>Secteur privé</option><option>ONG</option><option>Société civile</option><option>Elus locaux</option><option>Autres</option></select></div>
    <div class="field"><label>Pays de rattachement</label><input name="pays" placeholder="Pays"></div>
+   <div class="form-section-title"><span>02</span><div><strong>Intervention et partenariat</strong><small>Domaines, axes stratégiques et zones couvertes</small></div></div>
+   <div class="form-section-title"><span>02</span><div><strong>Alignement stratégique et partenaires</strong><small>Axes SND et partenaires associés à l’activité</small></div></div>
    <div class="field"><label>Axe stratégique SND</label><input name="axe" placeholder="Saisir l’axe stratégique SND"></div>
    <div class="field"><label>Domaine d’intervention</label><input name="secteur" placeholder="Domaine d’intervention"></div>
    <div class="field"><label>Durée / Date de la convention — Date début</label><input name="dateDebut" type="date"></div>
    <div class="field"><label>Durée / Date de la convention — Date fin</label><input name="dateFin" type="date"></div>
    <div class="field"><label>Zone d’intervention</label><input name="zone" placeholder="Zone d’intervention"></div>
+   <div class="form-section-title"><span>03</span><div><strong>Convention et contributions</strong><small>Durée, financement, livrables et engagements</small></div></div>
    <div class="field"><label>Type de contribution</label><select name="typeContribution" id="pfTypeContribution"></select></div>
    <div class="field"><label>Type de financement</label><input name="financement" placeholder="Subvention, prêt, don, etc."></div>
    <div class="field"><label>Montant</label><input name="montant" type="number" min="0" step="1" placeholder="Montant en FCFA"></div>
    <div class="field"><label>Type de livrable</label><select name="typeLivrable" id="pfTypeLivrable"></select></div>
    <div class="field"><label>Résolution de litiges</label><select name="resolutionLitiges" id="pfResolutionLitiges"></select></div>
+   <div class="form-section-title"><span>04</span><div><strong>Coordonnées</strong><small>Contacts utiles pour le suivi quotidien</small></div></div>
    <div class="field"><label>Téléphone</label><input name="telephone" type="tel" placeholder="Téléphone"></div>
    <div class="field"><label>Email</label><input name="email" type="email" placeholder="email@exemple.com"></div>
    <div class="field"><label>Site web du partenaire</label><input name="siteWeb" type="url" placeholder="https://www.exemple.org"></div>
@@ -173,9 +180,11 @@
 </section>
 
 <section id="activites" class="view">
+ <div class="module-hero"><div><span class="section-eyebrow">PLANIFICATION & SUIVI OPÉRATIONNEL</span><h2>Gestion des activités</h2><p>Enregistrez les interventions, rattachez les partenaires, suivez les budgets, les échéances et les résultats.</p></div><div class="module-hero-mark" aria-hidden="true">▤</div></div>
  <div class="module-actions"><button class="btn primary" type="button" onclick="openModuleForm('activitesForm','activites')">Nouvelle activité</button><button class="btn light" type="button" onclick="printOfficialReport()">Imprimer / PDF</button></div>
- <div class="panel" id="settingsActivitiesPanel"><h3>Gestion des activités</h3>
-  <form id="activitesForm" class="grid">
+ <div class="panel module-form-panel" id="settingsActivitiesPanel"><div class="panel-heading"><div><span class="section-eyebrow">FICHE ACTIVITÉ</span><h3>Informations de l’activité</h3><p class="panel-note">Décrivez l’intervention, ses partenaires, son calendrier et ses résultats. Les champs peuvent être complétés progressivement.</p></div><span class="form-step">01 · PLANIFICATION</span></div>
+  <form id="activitesForm" class="grid module-data-form">
+   <div class="form-section-title"><span>01</span><div><strong>Identification et rattachement</strong><small>Structure porteuse, division et intitulé</small></div></div>
    <div class="field"><label>Structure</label><input name="structure" placeholder="Saisir la structure"></div>
    <div class="field"><label>Division</label><input name="division" placeholder="Saisir la division"></div>
    <div class="field"><label>Nom de l’activité *</label><input name="nom" required placeholder="Nom de l’activité"></div>
@@ -197,10 +206,12 @@
    </div>
    <div class="field"><label>Catégorie de partenaire</label><select name="categoriePartenaire"></select></div>
    <div class="field"><label>Type de contribution reçue</label><select name="contribution"></select></div>
+   <div class="form-section-title"><span>03</span><div><strong>Calendrier et mise en œuvre</strong><small>Dates, objectifs et zone d’intervention</small></div></div>
    <div class="field"><label>Date début</label><input name="dateDebut" type="date"></div>
    <div class="field"><label>Date fin</label><input name="dateFin" type="date"></div>
    <div class="field"><label>Objectifs</label><textarea name="objectifs" rows="3" placeholder="Décrire les objectifs de l’activité"></textarea></div>
    <div class="field"><label>Zone d’intervention</label><textarea name="zone" rows="3" placeholder="Préciser la zone d’intervention"></textarea></div>
+   <div class="form-section-title"><span>04</span><div><strong>Suivi de la performance</strong><small>Avancement, livrables et alertes</small></div></div>
    <div class="field"><label>Taux d’exécution (%)</label><input name="execution" type="number" min="0" max="100" step="0.1" placeholder="0 à 100"></div>
    <div class="field"><label>Taux de réalisation des livrables (%)</label><input name="livrables" type="number" min="0" max="100" step="0.1" placeholder="0 à 100"></div>
    <div class="field"><label>Taux respect des délais (%)</label><input name="respectDelais" type="number" min="0" max="100" step="0.1" placeholder="0 à 100"></div>
@@ -213,13 +224,14 @@
 </section>
 
 <section id="indicateurs" class="view">
- <div class="panel"><h3>Indicateurs</h3><div class="notice">Saisissez les données de suivi financier, de performance, de délais et de résultats ou impacts. Les données sont conservées automatiquement dans le navigateur.</div>
-  <div class="indicatorGrid">
+ <div class="module-hero"><div><span class="section-eyebrow">MESURE DES RÉSULTATS</span><h2>Indicateurs de suivi</h2><p>Consolidez les données financières, la réalisation des livrables, le respect des délais et les résultats auprès des bénéficiaires.</p></div><div class="module-hero-mark" aria-hidden="true">▥</div></div>
+ <div class="panel indicator-entry-panel"><div class="panel-heading"><div><span class="section-eyebrow">TABLEAU DE SUIVI</span><h3>Saisie des indicateurs</h3><p class="panel-note">Renseignez les valeurs observées. Les taux et écarts sont calculés automatiquement lorsque les données nécessaires sont disponibles.</p></div><span class="form-step">SAISIE GUIDÉE</span></div><div class="notice">Les modifications sont prises en compte après avoir cliqué sur « Enregistrer les indicateurs ». Vérifiez les valeurs calculées avant validation.</div>
+  <div class="indicatorGrid professional-indicator-grid">
    <div class="indicatorSub">
     <h4>1. Indicateurs financiers et budgétaires</h4>
     <h4>Taux de consommation des crédits</h4>
-    <div class="field"><label>1. Budget alloué</label><input id="indBudgetAlloue" type="number" min="0" step="1" placeholder="Montant en FCFA"></div>
-    <div class="field" style="margin-top:10px"><label>2. Budget dépensé</label><input id="indBudgetDepense" type="number" min="0" step="1" placeholder="Montant en FCFA"></div>
+    <div class="field"><label>1. Budget alloué <span class="field-unit">FCFA</span></label><input id="indBudgetAlloue" type="number" min="0" step="1" placeholder="Montant en FCFA"></div>
+    <div class="field" style="margin-top:10px"><label>2. Budget dépensé <span class="field-unit">FCFA</span></label><input id="indBudgetDepense" type="number" min="0" step="1" placeholder="Montant en FCFA"></div>
     <div class="field" style="margin-top:10px"><label>3. Rapport budget dépensé et budget total alloué</label><input id="indBudgetRapport" type="number" min="0" step="0.01" readonly><div class="indicatorMeta">Rapport calculé automatiquement en pourcentage.</div></div>
    </div>
    <div class="indicatorSub">
