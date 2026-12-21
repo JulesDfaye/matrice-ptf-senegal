@@ -243,3 +243,19 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.app{display:fle
 @media(max-width:1200px){.quick-access-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:720px){.quick-access-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:430px){.quick-access-grid{grid-template-columns:1fr}}
+
+
+/* Identité institutionnelle DGPPE : logo officiel */
+.profile-emblem{display:flex;justify-content:center;align-items:center;margin:0 auto 16px;width:min(260px,70vw);height:112px;padding:8px;background:#fff;border:1px solid #e5edf0;border-radius:16px;box-shadow:0 8px 24px #123b6310;text-shadow:none}
+.profile-emblem img{display:block;max-width:100%;max-height:100%;object-fit:contain}
+.auth-logo{width:100px;height:66px;padding:5px;background:#fff;flex:0 0 auto}
+.auth-logo img{display:block;width:100%;height:100%;object-fit:contain}
+.brand-mark{display:grid;place-items:center;min-width:58px;height:58px;padding:4px;background:#fff;border-radius:12px;overflow:hidden}
+.brand-mark img{display:block;width:100%;height:100%;object-fit:contain}
+.senegal-home .home-brand-mark{width:92px;height:58px;padding:4px;border:1px solid #e8efeb;border-radius:12px}
+.senegal-home .home-brand-mark img{display:block;width:100%;height:100%;object-fit:contain}
+.senegal-home .home-flag-emblem{padding:9px}
+.senegal-home .home-flag-emblem img{display:block;width:100%;height:100%;object-fit:contain}
+@media(max-width:640px){.senegal-home .home-brand-mark{width:76px;height:50px}.profile-emblem{height:92px}}
+/* Impression des rapports : identité DGPPE */
+@media print{.official-print .main:before{content:"";display:block;width:190px;height:92px;margin:0 auto 18px;background:url("/assets/images/logo-dgppe.webp") center/contain no-repeat}}
