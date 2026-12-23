@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MATRICE ET PARTENAIRE — V2</title>
+<title>PLATEFORME DE SUIVI DES PARTENAIRES</title>
 <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <link rel="stylesheet" href="/assets/css/styles.css">
@@ -11,7 +11,7 @@
 <body>
 <section id="profileChooser" class="profile-screen" hidden aria-label="Choix du profil">
  <div class="profile-shell">
-  <div class="profile-heading"><div class="profile-emblem"><img src="/assets/images/logo-dgppe.webp" alt="Logo officiel de la DGPPE"></div><p class="profile-eyebrow">MATRICE ET PARTENAIRE</p><h1>Choisissez votre espace</h1><p>Sélectionnez le profil correspondant à votre utilisation de la plateforme.</p></div>
+  <div class="profile-heading"><div class="profile-emblem"><img src="/assets/images/logo-dgppe.webp" alt="Logo officiel de la DGPPE"></div><p class="profile-eyebrow">PLATEFORME DE SUIVI DES PARTENAIRES</p><h1>Choisissez votre espace</h1><p>Sélectionnez le profil correspondant à votre utilisation de la plateforme.</p></div>
   <div class="profile-grid">
    <button class="profile-admin-login" type="button" onclick="selectPlatformProfile('admin')">Login</button>
    <button class="profile-card profile-user" type="button" onclick="selectPlatformProfile('utilisateur')"><span class="profile-icon">▣</span><span class="profile-name">Utilisateur</span><span class="profile-description">Accès aux modules et tâches autorisés par l’administrateur.</span><span class="profile-action">Accéder à l’espace utilisateur →</span></button>
@@ -50,7 +50,7 @@
 
 <div class="app home-landing" id="appRoot" hidden>
 <aside class="sidebar">
- <div class="brand"><div class="brand-mark"><img src="/assets/images/logo-dgppe.webp" alt="Logo DGPPE"></div><div><h1>MATRICE ET<br>PARTENAIRE</h1><p>Gestion • Suivi • Analyse • Données</p></div></div>
+ <div class="brand"><div class="brand-mark"><img src="/assets/images/logo-dgppe.webp" alt="Logo DGPPE"></div><div><h1>PLATEFORME DE SUIVI DES PARTENAIRES</h1><p>Gestion • Suivi • Analyse • Données</p></div></div>
  <nav class="nav">
   <div class="nav-section-label">PILOTAGE</div>
   <button class="active" onclick="showView('dashboard',this)"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Tableau de bord</button>
@@ -78,7 +78,7 @@
 </aside>
 
 <main class="main home-active">
-<div class="workspace-context"><button class="sidebar-toggle" type="button" onclick="toggleSidebar()" aria-label="Ouvrir le menu"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="institution-context"><span class="top-kicker">RÉPUBLIQUE DU SÉNÉGAL</span><strong>MATRICE ET PARTENAIRE</strong><small>Partenariat et coopération au développement</small></div><label class="year-selector">Année de suivi<select id="trackingYear" aria-label="Année de suivi"><option>2026</option><option>2025</option><option>2024</option></select></label><span id="topDateTime" class="top-datetime"></span><button class="header-icon-button" type="button" onclick="showView('notifications')" aria-label="Centre de notifications"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button><span class="top-avatar" id="topAvatar" aria-hidden="true">U</span><div class="top-user"><strong id="topWelcome">Bienvenue</strong><span id="topIdentity">Utilisateur</span><small id="topRole">Compte connecté</small></div><button class="top-logout logout-btn" type="button" onclick="logoutUser()">Déconnexion</button></div>
+<div class="workspace-context"><button class="sidebar-toggle" type="button" onclick="toggleSidebar()" aria-label="Ouvrir le menu"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="institution-context"><strong>PLATEFORME DE SUIVI DES PARTENAIRES</strong><small>Partenariat et coopération au développement</small></div><label class="year-selector">Année de suivi<select id="trackingYear" aria-label="Année de suivi"><option>2026</option><option>2025</option><option>2024</option></select></label><span id="topDateTime" class="top-datetime"></span><button class="header-icon-button" type="button" onclick="showView('notifications')" aria-label="Centre de notifications"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button><span class="top-avatar" id="topAvatar" aria-hidden="true">U</span><div class="top-user"><strong id="topWelcome">Bienvenue</strong><span id="topIdentity">Utilisateur</span><small id="topRole">Compte connecté</small></div><button class="top-logout logout-btn" type="button" onclick="logoutUser()">Déconnexion</button></div>
 <div class="top"><h2 id="title">Tableau de bord</h2><div class="actions"><span id="cloudSyncStatus" class="cloud-sync-status">Connexion locale</span>
  <button class="btn light" onclick="exportExcel()">Exporter Excel</button><button class="btn teal" onclick="window.print()">Imprimer</button>
 </div></div>
@@ -87,16 +87,11 @@
  <div class="senegal-home">
   <div class="home-flag-ribbon" aria-hidden="true"><span class="green"></span><span class="gold"></span><span class="red"></span></div>
   <header class="home-site-header">
-   <div class="home-brand" aria-label="Accueil Sénégal">
-    <div class="home-brand-mark"><img src="/assets/images/drapeau-senegal.svg" alt="Drapeau du Sénégal"></div>
-    <div><p class="home-brand-name">République du Sénégal</p><p class="home-brand-caption">Un Peuple · Un But · Une Foi</p></div>
-   </div>
    <div class="home-ministry-logo"><img src="/assets/images/logo-ministere-mefp.webp" alt="Logo du ministère de l’Économie, des Finances et du Plan"></div>
    <div class="home-header-direction"><p class="home-direction-name">Direction Générale de la Planification et des Politiques Economiques</p><p class="home-direction-acronym">DGPPE</p></div>
   </header>
   <div class="home-content">
    <section class="home-welcome-card" aria-labelledby="home-welcome-title">
-    <div class="home-flag-emblem"><img src="/assets/images/drapeau-senegal.svg" alt="Drapeau du Sénégal"></div>
     <p class="home-eyebrow">La Teranga vous souhaite la bienvenue</p>
     <h1 id="home-welcome-title">Bienvenue <span class="home-highlight">chez vous</span></h1>
     <p class="home-welcome-message">Nous sommes heureux de vous accueillir. Que cette journée soit placée sous le signe du partage, de la réussite et de nouvelles opportunités.</p>
@@ -363,7 +358,7 @@
 <section id="messages" class="view"><div class="panel"><h3>Messagerie interne</h3><form id="messageForm" class="grid" onsubmit="sendInternalMessage(event)"><div class="field"><label>Destinataire — identifiant du compte *</label><input name="recipient_id" required></div><div class="field"><label>Objet *</label><input name="subject" required maxlength="180"></div><div class="field" style="grid-column:1/-1"><label>Message *</label><textarea name="body" required></textarea></div><button class="btn primary" type="submit">Envoyer le message</button></form></div><div class="panel"><h3>Boîte de réception et messages envoyés</h3><div id="messagesList">Chargement…</div></div></section>
 <section id="agenda" class="view"><div class="panel"><h3>Agenda professionnel</h3><form id="eventForm" class="grid" onsubmit="createCalendarEvent(event)"><div class="field"><label>Intitulé *</label><input name="title" required></div><div class="field"><label>Lieu</label><input name="location"></div><div class="field"><label>Date et heure de début *</label><input name="start_at" type="datetime-local" required></div><div class="field"><label>Date et heure de fin *</label><input name="end_at" type="datetime-local" required></div><div class="field" style="grid-column:1/-1"><label>Description</label><textarea name="description"></textarea></div><button class="btn primary" type="submit">Ajouter à l’agenda (administrateur)</button></form></div><div class="panel"><h3>Événements et réunions</h3><div id="eventsList">Chargement…</div></div></section>
 <section id="notifications" class="view"><div class="panel"><h3>Centre de notifications</h3><div id="notificationsList">Chargement…</div></div></section>
-<footer class="institutional-footer"><div><strong>MATRICE ET PARTENAIRE</strong><span>Plateforme de suivi et de coordination des partenaires techniques et financiers.</span><small>© <span id="footerYear"></span> – Tous droits réservés.</small></div><div class="footer-status"><span>Version : Version 4</span><span id="footerSystemStatus">Statut du système : vérification en cours</span><span id="footerDatabaseStatus">Base de données : non vérifiée</span><span>SDF Technologies – Solutions digitales du futur</span></div></footer>
+<footer class="institutional-footer"><div><strong>PLATEFORME DE SUIVI DES PARTENAIRES</strong><span>Plateforme de suivi et de coordination des partenaires techniques et financiers.</span><small>© <span id="footerYear"></span> – Tous droits réservés.</small></div><div class="footer-status"><span>Version : Version 4</span><span id="footerSystemStatus">Statut du système : vérification en cours</span><span id="footerDatabaseStatus">Base de données : non vérifiée</span><span>SDF Technologies – Solutions digitales du futur</span></div></footer>
 </main></div>
 
 <div class="modal" id="modal"><div class="modalbox"><h3 id="modalTitle">Modifier</h3><div id="modalBody"></div></div></div>
