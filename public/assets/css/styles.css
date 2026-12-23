@@ -326,3 +326,5 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.app{display:fle
   .senegal-home .home-brand-mark{width:118px;height:79px}
   .senegal-home .home-flag-emblem{width:min(220px,68vw)}
 }
+
+.app.user-mode .nav button .nav-icon,.app.admin-mode .nav button .nav-icon,.app.partner-mode .nav button .nav-icon{color:#fff176}
