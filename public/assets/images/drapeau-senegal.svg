@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0  0 900 600" role="img" aria-label="Drapeau du Sénégal">
+<rect width="300" height="600" x="0" fill="#00853f"/>
+<rect width="300" height="600" x="300" fill="#fdef42"/>
+<rect width="300" height="600" x="600" fill="#e31b23"/>
+<path d="M450 205l24 74h78l-63 46 24 74-63-46-63 46 24-74-63-46h78z" fill="#00853f"/>
+</svg>

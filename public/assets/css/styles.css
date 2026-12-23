@@ -270,3 +270,29 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}.app{display:fle
 .indicator-entry-panel{padding:22px}.professional-indicator-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;align-items:stretch}.professional-indicator-grid .indicatorSub{padding:18px;border:1px solid #e0eae3;border-radius:13px;background:linear-gradient(180deg,#fff,#fbfdfb);box-shadow:0 3px 12px #173d3206}.professional-indicator-grid .indicatorSub h4:first-child{display:flex;align-items:center;min-height:40px;margin:-18px -18px 16px;padding:12px 15px;border-radius:13px 13px 0 0;background:#eff7f2;color:#1c6144;font-size:12px}.professional-indicator-grid .indicatorSub h4:not(:first-child){margin:12px 0;color:#385447;font-size:11px}.professional-indicator-grid .field{margin:10px 0 0!important}.professional-indicator-grid .field input,.professional-indicator-grid .field select{width:100%;min-height:42px;border:1px solid #d8e4dc;border-radius:9px;padding:10px 12px}.professional-indicator-grid .field input[readonly]{background:#f1f7f3;color:#1c6144;font-weight:800}.professional-indicator-grid .field label{display:flex;justify-content:space-between;gap:8px;font-size:11px}.field-unit{color:#829187;font-size:10px;font-weight:700}.indicator-entry-panel>.actions{position:sticky;bottom:8px;z-index:4;padding:12px;border:1px solid #e1ece5;border-radius:11px;background:#ffffffed;backdrop-filter:blur(8px)}#indicateursSummary{border-left:4px solid #16834b}.view .notice{padding:12px 14px;border-radius:10px;font-size:12px;line-height:1.55}
 @media(max-width:1100px){.professional-indicator-grid{grid-template-columns:1fr 1fr}.partnerbar{grid-template-columns:1fr 1fr}.module-hero h2{font-size:22px}}
 @media(max-width:720px){.module-hero{padding:17px;align-items:flex-start}.module-hero-mark{width:44px;height:44px;flex-basis:44px;font-size:24px}.module-hero h2{font-size:20px}.module-hero p{font-size:12px}.module-data-form,.professional-indicator-grid{grid-template-columns:1fr}.form-section-title{margin-top:5px}.module-data-form .row{position:static;flex-wrap:wrap}.module-data-form .row .btn{flex:1;min-width:130px}.partnerbar{grid-template-columns:1fr}.professional-indicator-grid .indicatorSub{padding:15px}.professional-indicator-grid .indicatorSub h4:first-child{margin:-15px -15px 14px}.form-step{display:none}}
+
+
+/* Accueil Sénégal uniquement : drapeau national et logo ministériel centré */
+.senegal-home .home-brand-mark img,
+.senegal-home .home-flag-emblem img{
+  display:block;width:38px;height:26px;object-fit:cover;
+}
+.senegal-home .home-ministry-logo{
+  flex:0 1 360px;min-width:190px;display:flex;align-items:center;justify-content:center;
+  padding:0 12px;
+}
+.senegal-home .home-ministry-logo img{
+  display:block;width:100%;max-width:360px;max-height:118px;height:auto;object-fit:contain;
+}
+.senegal-home .home-header-direction{flex:1 1 280px;max-width:420px}
+@media (max-width:900px){
+  .senegal-home .home-site-header{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center}
+  .senegal-home .home-ministry-logo{grid-column:1 / -1;grid-row:2;justify-self:center;width:min(420px,90%);min-width:0}
+  .senegal-home .home-header-direction{grid-column:2;grid-row:1;justify-self:end}
+}
+@media (max-width:600px){
+  .senegal-home .home-site-header{display:flex;flex-direction:column;align-items:center;text-align:center}
+  .senegal-home .home-brand{align-self:flex-start}
+  .senegal-home .home-header-direction{text-align:center;max-width:100%}
+  .senegal-home .home-ministry-logo{width:min(360px,100%);padding:0}
+}
