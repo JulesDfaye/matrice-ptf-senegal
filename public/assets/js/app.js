@@ -460,11 +460,10 @@ function toggleSidebar(){document.getElementById('appRoot')?.classList.toggle('s
 function updateWorkspaceContext(){
  const s=data.settings||{};
  const displayName=[s.prenom,s.nom].filter(Boolean).join(' ')||s.username||'Utilisateur';
- const welcome=document.getElementById('topWelcome'),identity=document.getElementById('topIdentity'),role=document.getElementById('topRole'),clock=document.getElementById('topDateTime'),avatar=document.getElementById('topAvatar');
+ const welcome=document.getElementById('topWelcome'),identity=document.getElementById('topIdentity'),role=document.getElementById('topRole'),avatar=document.getElementById('topAvatar');
  if(welcome)welcome.textContent='Bonjour,';
  if(identity)identity.textContent=displayName;
  if(role)role.textContent=s.poste|| (currentAccess.role==='partenaire'?'Partenaire':'Compte connecté');
- if(clock)clock.textContent=new Date().toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
  if(avatar)avatar.textContent=displayName.split(/\s+/).filter(Boolean).slice(0,2).map(v=>v.charAt(0).toUpperCase()).join('')||'U';
  document.body.classList.toggle('partner-mode',currentAccess.role==='partenaire');
 }
